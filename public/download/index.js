@@ -3,6 +3,14 @@ const apiBaseUrl = '/api/';
 
 const alertPlaceholder = document.getElementById('liveAlertPlaceholder');
 
+function downloadError(message) {
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-danger';
+    alert.setAttribute('role', 'alert');
+    alert.textContent = 'Error downloading file: ' + message;
+    alertPlaceholder.replaceChildren(alert);
+}
+
 async function downloadFile(station) {
     alertPlaceholder.innerHTML = '';
 
@@ -31,8 +39,8 @@ async function downloadFile(station) {
         });
 
         if (!response.ok) {
-            const errorText = await response.text();
-            alertPlaceholder.innerHTML = `<div class="alert alert-danger" role="alert">Error downloading file: ${errorText || response.status}</div>`;
+            const problem = await response.json().catch(() => null);
+            downloadError(problem?.error || response.status);
             spinner.classList.add('d-none');
             spinnerText.classList.add('d-none');
             return;
@@ -57,7 +65,7 @@ async function downloadFile(station) {
         window.URL.revokeObjectURL(downloadUrl);
         a.remove();
     } catch (error) {
-        alertPlaceholder.innerHTML = `<div class="alert alert-danger" role="alert">Error downloading file: ${error.message}</div>`;
+        downloadError(error.message);
     }
 
     spinner.classList.add('d-none');
@@ -77,14 +85,18 @@ async function downloadHistory() {
         return;
     }
 
+    const startTimestamp = new Date(startDate + 'T00:00:00+02:00').getTime();
+    const endTimestamp = new Date(endDate + 'T23:59:59+02:00').getTime();
+
+    if (endTimestamp - startTimestamp > 93 * 86400000) {
+        downloadError('Choose a range of at most 93 days.');
+        return;
+    }
+
     const spinner = document.getElementById('downloadHistorySpinner');
     spinner.classList.remove('d-none');
     const spinnerText = document.getElementById('downloadHistoryText');
     spinnerText.classList.remove('d-none');
-
-
-    const startTimestamp = new Date(startDate + 'T00:00:00+02:00').getTime();
-    const endTimestamp = new Date(endDate + 'T23:59:59+02:00').getTime();
 
     const checkbox = document.getElementById('acceptTermsYes');
     const emailInput = document.getElementById('email');
@@ -107,8 +119,8 @@ async function downloadHistory() {
         });
 
         if (!response.ok) {
-            const errorText = await response.text();
-            alertPlaceholder.innerHTML = `<div class="alert alert-danger" role="alert">Error downloading file: ${errorText || response.status}</div>`;
+            const problem = await response.json().catch(() => null);
+            downloadError(problem?.error || response.status);
             spinner.classList.add('d-none');
             spinnerText.classList.add('d-none');
             return;
@@ -133,7 +145,7 @@ async function downloadHistory() {
         window.URL.revokeObjectURL(downloadUrl);
         a.remove();
     } catch (error) {
-        alertPlaceholder.innerHTML = `<div class="alert alert-danger" role="alert">Error downloading file: ${error.message}</div>`;
+        downloadError(error.message);
     }
 
     spinner.classList.add('d-none');

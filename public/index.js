@@ -298,12 +298,13 @@ function clearAlertMessage() {
 
 function setAlertMessage(message, type) {
     const wrapper = document.createElement('div')
+    wrapper.className = type === 'danger' ? 'alert alert-danger alert-dismissible' : 'alert alert-warning alert-dismissible';
+    wrapper.setAttribute('role', 'alert');
     wrapper.innerHTML = [
-        `<div class="alert alert-${type} alert-dismissible" role="alert">`,
-        `   <div>${message}</div>`,
+        '<div></div>',
         '   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>',
-        '</div>'
     ].join('')
+    wrapper.firstElementChild.textContent = message;
 
     alertPlaceholder.innerHTML = '';
     alertPlaceholder.append(wrapper)
@@ -319,6 +320,10 @@ function isWeatherStationOffline(timestamp, now = moment()) {
 
     return measurementTime.isValid() &&
         now.diff(measurementTime) > weatherStationOfflineThresholdMs;
+}
+
+function measurement(value) {
+    return isNumeric(value) ? Number(value) : '—';
 }
 
 function updateCurrent(data) {
@@ -352,8 +357,8 @@ function updateCurrent(data) {
             `<div class="fw-bold">${momentObject.format("dddd, D MMMM YYYY, H:mm")}</div>`,
             `<div><span class="fw-bold">Wind:</span> ${windString}</div>`,
             `<div><span class="fw-bold">Rain today:</span> ${rainString}</div>`,
-            `<div><span class="fw-bold">Humidity:</span> ${data["RH"]}%</div>`,
-            `<div><span class="fw-bold">Barometer:</span> ${data["BP_mB_Avg"]}hPa</div>`,
+            `<div><span class="fw-bold">Humidity:</span> ${measurement(data["RH"])}%</div>`,
+            `<div><span class="fw-bold">Barometer:</span> ${measurement(data["BP_mB_Avg"])}hPa</div>`,
         ].join('')
 
         $("time#currentUpdated").timeago("update", new Date(data['TimeStamp']));
@@ -372,7 +377,7 @@ function updateTemperature(data) {
         if (isNumeric(data["AirTC_Avg"])) {
             let temperature = Number(data["AirTC_Avg"]);
             temperature = Math.round(temperature * 10) / 10;
-            outdoorTemperature.innerHTML = `${temperature}&deg;C`;
+            outdoorTemperature.textContent = `${temperature}°C`;
         } else {
             outdoorTemperature.innerHTML = "<span class='text-muted'>---</span>";
         }
@@ -382,8 +387,8 @@ function updateTemperature(data) {
             const maxTime = moment(data["max_temp_time"], "HH:mm:ss").format("HH:mm");
 
             outdoorTemperatureFooter.innerHTML = `
-            <div>Max: ${data["max_temp"]}&deg;C @ ${maxTime}</div>
-            <div>Min: ${data["min_temp"]}&deg;C @ ${minTime}</div>`
+            <div>Max: ${measurement(data["max_temp"])}&deg;C @ ${maxTime}</div>
+            <div>Min: ${measurement(data["min_temp"])}&deg;C @ ${minTime}</div>`
         } else {
             outdoorTemperatureFooter.innerHTML = "<span class='text-muted'>---</span>";
         }
@@ -620,7 +625,7 @@ async function showTemperatureHistory() {
 }
 
 function getWeatherIcon(symbolCode, size = '40px') {
-    if (!symbolCode) return '';
+    if (typeof symbolCode !== 'string' || !/^[a-z0-9_]{1,80}$/.test(symbolCode)) return '';
     return `<img 
                 src="/assets/weathericons/weather/svg/${symbolCode}.svg"
                 alt="${symbolCode}" 

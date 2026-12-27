@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../../app/database-connector.php';
-require_once __DIR__ . '/../../../app/paths.php';
+require_once __DIR__ . '/../../../app/validation.php';
 
 /**
  * @param string $time
@@ -10,111 +10,60 @@ require_once __DIR__ . '/../../../app/paths.php';
  */
 function logDownload($time, $postData, $email)
 {
-    $db = new DatabaseConnector();
+    $db = new DatabaseConnector(true);
     $conn = $db->getConnection();
 
-    $ip = $_SERVER['REMOTE_ADDR'];
+    $ip = filter_var($_SERVER['REMOTE_ADDR'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ?: null;
 
-    $query = "INSERT INTO `weatheDataDownload` (`DateTime`, `IP`, `Post`, `Time`, `Email`) 
+    $query = "INSERT INTO `weatheDataDownload` (`DateTime`, `IP`, `Post`, `Time`, `Email`)
               VALUES (NOW(), :ip, :postData, :time, :email)";
 
     $stmt = $conn->prepare($query);
     $stmt->execute([
         ':ip' => $ip,
         ':postData' => $postData,
-        ':time' => $time,
+        ':time' => (int)round($time),
         ':email' => $email
     ]);
 }
 
-//http://www.linuxjournal.com/article/9585
-/**
- * Validate an email address.
- * Provide email address (raw input)
- * Returns true if the email address has the email
- * address format and the domain exists.
- */
-function validEmail($email)
-{
-    $isValid = true;
-    $atIndex = strrpos($email, "@");
-    if (is_bool($atIndex) && !$atIndex) {
-        $isValid = false;
-    } else {
-        $domain = substr($email, $atIndex + 1);
-        $local = substr($email, 0, $atIndex);
-        $localLen = strlen($local);
-        $domainLen = strlen($domain);
-        if ($localLen < 1 || $localLen > 64) {
-            // local part length exceeded
-            $isValid = false;
-        } else if ($domainLen < 1 || $domainLen > 255) {
-            // domain part length exceeded
-            $isValid = false;
-        } else if ($local[0] == '.' || $local[$localLen - 1] == '.') {
-            // local part starts or ends with '.'
-            $isValid = false;
-        } else if (preg_match('/\\.\\./', $local)) {
-            // local part has two consecutive dots
-            $isValid = false;
-        } else if (!preg_match('/^[A-Za-z0-9\\-\\.]+$/', $domain)) {
-            // character not valid in domain part
-            $isValid = false;
-        } else if (preg_match('/\\.\\./', $domain)) {
-            // domain part has two consecutive dots
-            $isValid = false;
-        } else if
-        (!preg_match('/^(\\\\.|[A-Za-z0-9!#%&`_=\\/$\'*+?^{}|~.-])+$/',
-                str_replace("\\\\", "", $local))) {
-            // character not valid in local part unless
-            // local part is quoted
-            if (!preg_match('/^"(\\\\"|[^"])+"$/',
-                str_replace("\\\\", "", $local))) {
-                $isValid = false;
-            }
-        }
-        if ($isValid && !(checkdnsrr($domain, "MX") || checkdnsrr($domain, "A"))) {
-            // domain not found in DNS
-            $isValid = false;
-        }
-    }
-    return $isValid;
-}
-
 function downloadFile($file)
 {
-    // Define allowed files with their paths
-    $allowed_files = [
-        'dc' => 'Weather_decingel.zip',
-        'mr' => 'Weather_mmroof.zip',
-        'ee' => 'WeatherEE.zip',
-        'mm' => 'WeatherMM.zip',
-        'sb20102020' => 'SB_TMin_2010-2020.zip'
-    ];
-
-// Validate the file parameter
-    if (empty($file) || !array_key_exists($file, $allowed_files)) {
-        http_response_code(400);
-        die('Invalid file parameter');
+    $name = ARCHIVES[$file];
+    $root = private_directory(loadSettings()['paths']['data_dumps']);
+    $path = $root . '/' . $name;
+    clearstatcache(true, $path);
+    if (is_link($path) || !is_file($path) || realpath($path) !== $path || !is_readable($path)) {
+        api_error(404, 'Archive unavailable.');
     }
+    send_zip($path, $name);
+}
 
-// Get the file path
-    $settings = loadSettings();
-    $file_path = $settings['paths']['data_dumps'] . '/' . $allowed_files[$file];
-
-// Check if file exists
-    if (!file_exists($file_path)) {
-        http_response_code(404);
-        die('File not found');
+function send_zip($path, $name) {
+    $file = lstat($path);
+    $stream = fopen($path, 'rb');
+    $opened = $stream ? fstat($stream) : false;
+    if (!$file || !$opened || !$opened['size'] || $opened['ino'] !== $file['ino']
+        || $opened['dev'] !== $file['dev'] || ($opened['mode'] & 0170000) !== 0100000) {
+        throw new RuntimeException('Cannot open archive');
     }
+    header('Content-Type: application/zip');
+    header('Content-Disposition: attachment; filename="' . $name . '"');
+    header('Content-Length: ' . $opened['size']);
+    fpassthru($stream);
+    fclose($stream);
+}
 
-// Set headers for file download
-    header('Content-Type: application/octet-stream');
-    header('Content-Disposition: attachment; filename="' . basename($file_path) . '"');
-    header('Content-Length: ' . filesize($file_path));
-
-// Output the file
-    readfile($file_path);
+function write_csv_row($stream, $row) {
+    foreach ($row as &$cell) {
+        // Preserve signed measurements. Treat formula-like text as literal data.
+        if (is_string($cell) && !is_numeric($cell) && preg_match('/^\s*[=+@-]|^[\t\r\n]/', $cell)) {
+            $cell = "'" . $cell;
+        }
+    }
+    if (fputcsv($stream, $row) === false) {
+        throw new RuntimeException('CSV write failed');
+    }
 }
 
 function downloadHistory($start, $end) {
@@ -148,39 +97,30 @@ function downloadHistory($start, $end) {
         return;
     }
 
-    // Create temporary CSV file
-    $csv_filename = 'weather_data_sb_' . $start->getTimestamp() . '_' . $end->getTimestamp() . '.csv';
-    $csv_path = runtime_path('tmp') . '/' . $csv_filename;
-
-    $csv_file = fopen($csv_path, 'w');
-
-    // Write CSV header
-    fputcsv($csv_file, array_keys($row));
-    do {
-        fputcsv($csv_file, $row);
-    } while (($row = $stmt->fetch(PDO::FETCH_ASSOC)) !== false);
-    $stmt->closeCursor();
-
-    fclose($csv_file);
-
-    // Create ZIP file
-    $zip_filename = 'weather_data_sb_' . $start->getTimestamp() . '_' . $end->getTimestamp() . '.zip';
-    $zip_path = runtime_path('tmp') . '/' . $zip_filename;
-
-    $zip = new ZipArchive();
-    if ($zip->open($zip_path, ZipArchive::CREATE) === TRUE) {
-        $zip->addFile($csv_path, $csv_filename);
-        $zip->close();
+    $base = 'weather_data_sb_' . $start->getTimestamp() . '_' . $end->getTimestamp();
+    $csv = temporary_directory() . '/export.csv';
+    $archive = temporary_directory() . '/export.zip';
+    $stream = fopen($csv, 'xb');
+    if (!$stream) {
+        throw new RuntimeException('Cannot create CSV');
+    }
+    try {
+        write_csv_row($stream, array_keys($row));
+        do {
+            write_csv_row($stream, $row);
+        } while (($row = $stmt->fetch(PDO::FETCH_ASSOC)) !== false);
+        if (!fflush($stream)) {
+            throw new RuntimeException('Cannot flush CSV');
+        }
+    } finally {
+        fclose($stream);
+        $stmt->closeCursor();
     }
 
-    // Send ZIP file to browser
-    header('Content-Type: application/zip');
-    header('Content-Disposition: attachment; filename="' . $zip_filename . '"');
-    header('Content-Length: ' . filesize($zip_path));
-
-    readfile($zip_path);
-
-    // Clean up temporary files
-    unlink($csv_path);
-    unlink($zip_path);
+    $zip = new ZipArchive();
+    if ($zip->open($archive, ZipArchive::CREATE | ZipArchive::EXCL) !== true ||
+        !$zip->addFile($csv, $base . '.csv') || !$zip->close()) {
+        throw new RuntimeException('Cannot create ZIP');
+    }
+    send_zip($archive, $base . '.zip');
 }

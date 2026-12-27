@@ -30,12 +30,13 @@ function clearAlertMessage() {
 
 function setAlertMessage(message, type) {
     const wrapper = document.createElement('div')
+    wrapper.className = type === 'danger' ? 'alert alert-danger alert-dismissible' : 'alert alert-warning alert-dismissible';
+    wrapper.setAttribute('role', 'alert');
     wrapper.innerHTML = [
-        `<div class="alert alert-${type} alert-dismissible" role="alert">`,
-        `   <div>${message}</div>`,
+        '<div></div>',
         '   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>',
-        '</div>'
     ].join('')
+    wrapper.firstElementChild.textContent = message;
 
     alertPlaceholder.innerHTML = '';
     alertPlaceholder.append(wrapper)
@@ -151,15 +152,15 @@ function updateForecast(data) {
         const precipAmount = entry.data.next_1_hours?.details?.precipitation_amount || 0;
         const symbolCode = entry.data.next_1_hours?.summary?.symbol_code || entry.data.next_6_hours?.summary?.symbol_code;
 
-        row.innerHTML = `
-            <td style="padding: 10px; border-bottom: 1px solid #eee;">${formatTime(entry.time)}</td>
-            <td style="padding: 10px; text-align: center; border-bottom: 1px solid #eee;">${getWeatherIcon(symbolCode, '30px')}</td>
-            <td style="padding: 10px; text-align: center; border-bottom: 1px solid #eee;">${details.air_temperature}</td>
-            <td style="padding: 10px; text-align: center; border-bottom: 1px solid #eee;">${precipAmount}</td>
-            <td style="padding: 10px; text-align: center; border-bottom: 1px solid #eee;">${details.wind_speed}</td>
-            <td style="padding: 10px; text-align: center; border-bottom: 1px solid #eee;">${details.relative_humidity}</td>
-            <td style="padding: 10px; text-align: center; border-bottom: 1px solid #eee;">${details.air_pressure_at_sea_level}</td>
-        `;
+        const values = [formatTime(entry.time), symbolCode, details.air_temperature, precipAmount,
+            details.wind_speed, details.relative_humidity, details.air_pressure_at_sea_level];
+        values.forEach((value, column) => {
+            const cell = row.insertCell();
+            cell.style.cssText = 'padding: 10px; border-bottom: 1px solid #eee;';
+            if (column) cell.style.textAlign = 'center';
+            if (column === 1) cell.innerHTML = getWeatherIcon(value, '30px');
+            else cell.textContent = value;
+        });
         tbody.appendChild(row);
     });
     table.appendChild(tbody);
@@ -303,7 +304,7 @@ function formatTime(isoString) {
 }
 
 function getWeatherIcon(symbolCode, size = '40px') {
-    if (!symbolCode) return '';
+    if (typeof symbolCode !== 'string' || !/^[a-z0-9_]{1,80}$/.test(symbolCode)) return '';
     return `<img 
                 src="/assets/weathericons/weather/svg/${symbolCode}.svg"
                 alt="${symbolCode}" 

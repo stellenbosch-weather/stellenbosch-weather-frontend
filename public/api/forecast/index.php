@@ -1,9 +1,10 @@
 <?php
 
 require_once __DIR__ . '/../../../app/cors.php';
+require_method(['GET', 'HEAD']);
 header('Content-Type: application/json');
 
-$cache_file = runtime_path('cache') . '/met-no-stellenbosch-forecast.json';
+$cache_file = runtime_file('cache', 'met-no-stellenbosch-forecast.json');
 
 $serve_cache = false;
 $cached_response = null;
@@ -26,6 +27,8 @@ if ($serve_cache) {
     $opts = [
         'http' => [
             'method' => 'GET',
+            'timeout' => 8,
+            'follow_location' => 0,
             'header' => [
                 'User-Agent: weather.sun.ac.za',
                 'Accept: application/json'
@@ -39,9 +42,9 @@ if ($serve_cache) {
     $lat = -33.9321;
     $lon = 18.8602;
 
-    $response = file_get_contents("$url?lat=$lat&lon=$lon", false, $context);
+    $response = file_get_contents("$url?lat=$lat&lon=$lon", false, $context, 0, 2097153);
 
-    if ($response !== false) {
+    if ($response !== false && strlen($response) <= 2097152) {
         // Parse headers
         $headers = [];
         foreach ($http_response_header as $header) {
@@ -53,6 +56,9 @@ if ($serve_cache) {
 
         // Decode JSON response
         $data = json_decode($response, true);
+        if (!is_array($data['properties']['timeseries'] ?? null)) {
+            api_error(502, 'Invalid forecast response.');
+        }
 
         // Add header info if available
         if (isset($headers['expires'])) {
@@ -64,12 +70,11 @@ if ($serve_cache) {
 
         // Re-encode and cache the response
         $json_response = json_encode($data);
-        file_put_contents($cache_file, $json_response);
+        publish_cache($cache_file, $json_response);
 
         $data['data_source'] = 'fresh';
         echo json_encode($data);
     } else {
-        http_response_code(500);
-        echo json_encode(['error' => 'Failed to fetch weather data']);
+        api_error(502, 'Forecast unavailable.');
     }
 }

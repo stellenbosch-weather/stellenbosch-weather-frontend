@@ -6,12 +6,13 @@
  */
 
 require_once __DIR__ . '/../../../app/cors.php';
+require_method(['GET', 'HEAD']);
 
 include_once __DIR__ . '/functions.php';
 
 $useCache = true;
 $cacheTtlSeconds = 60 * 60; // 1 hour
-$cacheFile = runtime_path('cache') . '/earth-mollweide-daynight.png';
+$cacheFile = runtime_file('cache', 'earth-mollweide-daynight.png');
 
 if ($useCache && file_exists($cacheFile)) {
     $mtime = @filemtime($cacheFile);
@@ -24,38 +25,27 @@ if ($useCache && file_exists($cacheFile)) {
 
 // Fetch live cloud overlay from https://github.com/matteason/live-cloud-maps
 $cloudUrl = 'https://clouds.matteason.co.uk/images/2048x1024/clouds-alpha.png';
-$cloudFile = runtime_path('cache') . '/clouds_alpha_2048x1024.png';
+$cloudFile = runtime_file('cache', 'clouds_alpha_2048x1024.png');
 if (!fetch_clouds($useCache, $cloudUrl, $cloudFile, $cacheTtlSeconds)) {
-    exit_json_message("Failed to fetch cloud map");
+    throw new RuntimeException("Failed to fetch cloud map");
 }
 
 // Load earth day/night textures
 $earthDayTexturePath = __DIR__ . '/../../../resources/2k_earth_daymap.jpg';
 if (!file_exists($earthDayTexturePath)) {
-    exit_json_message("Missing earth day texture");
+    throw new RuntimeException("Missing earth day texture");
 }
 $earthNightTexturePath = __DIR__ . '/../../../resources/2k_earth_nightmap.jpg';
 if (!file_exists($earthNightTexturePath)) {
-    exit_json_message("Missing earth night texture");
+    throw new RuntimeException("Missing earth night texture");
 }
 
 $earthWithOverlay = apply_cloud_overlay($earthDayTexturePath, $earthNightTexturePath, $cloudFile);
 
 // File to render result to
-$tmpOut = tempnam(runtime_path('tmp'), 'xpearth_');
-if ($tmpOut === false) {
-    exit_json_message("Failed to create temp file for output image");
-}
-@unlink($tmpOut);
-$tmpOutPng = $tmpOut . '.png';
+$tmpOutPng = temporary_directory() . '/render.png';
+$tmpCfg = temporary_directory() . '/xplanet.cfg';
 
-// Create a temp config file
-$tmpCfg = tempnam(runtime_path('tmp'), 'xplanet_cfg_');
-if ($tmpCfg === false) {
-    exit_json_message("Failed to create temp file for xplanet config");
-}
-
-// xplanet config file
 $cfg =
     "[default]\n" .
     "label=false\n" .
@@ -66,7 +56,7 @@ $cfg =
     "night_map=" . $earthWithOverlay['night'] . "\n";
 
 if (@file_put_contents($tmpCfg, $cfg) === false) {
-    exit_json_message("Failed to write temp config file");
+    throw new RuntimeException("Failed to write temp config file");
 }
 
 // Anything other than a square makes xplanet stretch the image
@@ -88,20 +78,16 @@ $out = array();
 $exitCode = 0;
 @exec($cmd, $out, $exitCode);
 
-// delete temp files
-@unlink($tmpCfg);
-@unlink($earthWithOverlay['day']);
-@unlink($earthWithOverlay['night']);
-
-if ($exitCode !== 0 || !file_exists($tmpOutPng) || filesize($tmpOutPng) === 0) {
-    @unlink($tmpOutPng);
-    exit_json_message("xplanet render failed.\n\nCommand:\n" . $cmd . "\n\nExit code:\n" . $exitCode . "\n\nOutput:\n" . implode("\n", $out));
+if ($exitCode !== 0 || !is_file($tmpOutPng) || !filesize($tmpOutPng)) {
+    throw new RuntimeException('Image rendering failed', $exitCode);
 }
 
 crop_image($tmpOutPng);
 
 // Atomically update cache
-@rename($tmpOutPng, $cacheFile);
+if (!rename($tmpOutPng, $cacheFile)) {
+    throw new RuntimeException('Image cache update failed');
+}
 
 header('Content-Type: image/png');
 readfile($cacheFile);

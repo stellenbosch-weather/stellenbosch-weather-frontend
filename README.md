@@ -75,7 +75,61 @@ The buffered PHP 7.3 query exhausts 256 MiB; streaming returns all 90,541
 August–October readings at 2 MiB peak allocation. PHP 8.3's original complete
 export succeeds at about 146 MiB, so PHP 8 alone hides this failure. The corrected
 PHP 8.3 complete ZIP also uses 2 MiB and its CSV is byte-for-byte identical to
-the original successful export. The PHP 7.3 image tests the database query only;
-it does not include ZIP support. Production code hashes matched the checkout
-before the local fix. The production FPM error log requires administrator access;
-it was not readable by the weather SSH user.
+the original successful export. The PHP 7.3 image now runs the full API
+suite below, including ZIP and GD. Production code hashes matched the checkout
+before the local fix. The production FPM error log requires administrator access.
+
+## Web API controls
+
+The API targets PHP 7.3 or later. It uses native MySQL prepared statements,
+returns JSON errors, and logs exceptions without their arguments or messages
+in `var/log/php_errors.log`. Keep FPM display_errors off and log_errors on
+for startup failures too. The shared debug flag no longer enables web output.
+Only serve `public/`. The HTML pages include referrer and basic content policies.
+An administrator can include `deploy/static-headers.conf` in the Apache virtual
+host for additional HTML response headers. It requires mod_headers.
+
+History accepts up to seven days. Downloads require an application/json POST
+of at most 4096 bytes with agreement and email, plus either an archive ID or
+a range of at most 93 days. Times are Unix seconds. Split longer exports into
+separate requests. Keep archive files as regular files under the configured
+private directory. Keep var/log, var/cache and var/tmp as real directories
+under the private var root, which can itself be a symlink. Allow PHP to write
+only runtime data. Each export or render creates a temporary directory with
+mode 0700. The forecast and cloud clients require direct HTTPS responses.
+
+### Database accounts
+
+Without extra settings PHP uses the existing [database] section. To separate
+credentials, provision a SELECT-only account on SB_TMin and an INSERT-only
+account on weatheDataDownload. Set WEATHER_WEB_SETTINGS in the PHP-FPM pool
+to the absolute path of a private INI file outside the checkout (mode 0600).
+Use [web_read] and [download_log] instead of [database]. Each section needs
+host, port, database, username and password as in settings.conf.template.
+Include [paths] data_dumps too. An explicitly selected file requires both
+roles and never falls back to the collector settings. Separate operating
+system accounts and permissions are needed to prevent PHP from reading
+collector credentials. No account or grant changes happen automatically.
+
+### Local regression checks
+
+Run `php deploy/dev/tests/controls.php` and both Node scripts in
+`deploy/dev/tests/`. With the local sample container running, run
+`python3 deploy/dev/tests/api-local.py`. It creates a temporary site on
+loopback, uses the sample database only, inserts test download log entries,
+and requires DNS for example.com, PHP GD, ZIP, pdo_mysql and working xplanet.
+It uses local forecast and cloud fixtures. The suite checks both one-day and
+three-month ZIP downloads. The legacy image uses the Debian archive for
+Bullseye security packages and is for local compatibility testing only.
+For the PHP 7.3.33 run on Linux, start the sample database
+as described above and run these commands from the checkout root.
+
+```sh
+docker build -t stellenbosch-weather-debug-php73 -f deploy/dev/Dockerfile.php73 deploy/dev
+docker run --rm --network host -v "$PWD:/app:ro" -w /app stellenbosch-weather-debug-php73 \
+  sh -ec 'php -v; php deploy/dev/tests/controls.php; python3 deploy/dev/tests/api-local.py'
+```
+
+The test server listens on loopback only. The checkout stays read-only and
+the suite writes its fixtures and generated files under the container's /tmp.
+Stop the sample database afterwards if you started it for this run.

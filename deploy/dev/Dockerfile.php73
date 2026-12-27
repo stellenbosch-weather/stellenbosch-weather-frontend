@@ -1,2 +1,11 @@
 FROM php:7.3-cli
-RUN docker-php-ext-install pdo_mysql
+
+# Local compatibility tests only. PHP 7.3 uses the older GD configure flags.
+RUN set -eux; \
+    sed -i 's|http://security.debian.org|https://archive.debian.org|g' /etc/apt/sources.list; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends libjpeg62-turbo-dev libpng-dev libzip-dev python3; \
+    rm -rf /var/lib/apt/lists/*; \
+    docker-php-ext-configure gd --with-jpeg-dir=/usr --with-png-dir=/usr; \
+    docker-php-ext-install -j4 pdo_mysql gd zip; \
+    php -r 'exit(PHP_VERSION_ID === 70333 && extension_loaded("pdo_mysql") && class_exists("ZipArchive") && function_exists("imagecreatefromjpeg") && function_exists("imagepng") ? 0 : 1);'

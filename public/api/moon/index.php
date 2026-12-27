@@ -1,9 +1,10 @@
 <?php
 
 require_once __DIR__ . '/../../../app/cors.php';
+require_method(['GET', 'HEAD']);
 
 $cacheTtlSeconds = 15 * 60; // 15 minutes
-$cacheFile = runtime_path('cache') . '/moon-current-phase-xplanet.png';
+$cacheFile = runtime_file('cache', 'moon-current-phase-xplanet.png');
 
 if (file_exists($cacheFile)) {
     $mtime = @filemtime($cacheFile);
@@ -16,35 +17,13 @@ if (file_exists($cacheFile)) {
 
 $texturePath = __DIR__ . '/../../../resources/lroc_color_2k.jpg';
 if (!file_exists($texturePath)) {
-    http_response_code(500);
-    echo "Missing texture: " . basename($texturePath);
-    exit;
+    throw new RuntimeException('Image preparation failed');
 }
 
-$tmpOut = tempnam(runtime_path('tmp'), 'moonxp_');
-if ($tmpOut === false) {
-    http_response_code(500);
-    echo "Failed to create temp file";
-    exit;
-}
-@unlink($tmpOut);
-$tmpOutPng = $tmpOut . '.png';
+$tmpOutPng = temporary_directory() . '/render.png';
+$tmpCfg = temporary_directory() . '/xplanet.cfg';
 
 $geometry = '1024x1024';
-
-/**
- * Many xplanet builds expect the body texture ("map") to be set in a config file,
- * not via CLI flags. We'll generate a temp config and pass it via -config.
- *
- * Config syntax: [moon] map=... [[1]](https://xplanet.sourceforge.net/README.config)
- */
-$tmpCfg = tempnam(runtime_path('tmp'), 'xplanet_cfg_');
-if ($tmpCfg === false) {
-    http_response_code(500);
-    echo "Failed to create temp config file";
-    exit;
-}
-
 $cfg =
     "[default]\n" .
     "background=black\n" .
@@ -53,9 +32,7 @@ $cfg =
     "map=" . $texturePath . "\n";
 
 if (@file_put_contents($tmpCfg, $cfg) === false) {
-    http_response_code(500);
-    echo "Failed to write temp config file";
-    exit;
+    throw new RuntimeException('Image preparation failed');
 }
 
 $cmd =
@@ -76,13 +53,8 @@ $out = array();
 $exitCode = 0;
 @exec($cmd, $out, $exitCode);
 
-// cleanup config ASAP
-@unlink($tmpCfg);
-
-if ($exitCode !== 0 || !file_exists($tmpOutPng) || filesize($tmpOutPng) === 0) {
-    http_response_code(500);
-    echo "xplanet render failed.\n\nTried command:\n" . $cmd . "\n\nExit code:\n" . $exitCode . "\n\nOutput:\n" . implode("\n", $out) . "\n\n";
-    exit;
+if ($exitCode !== 0 || !is_file($tmpOutPng) || !filesize($tmpOutPng)) {
+    throw new RuntimeException('Image rendering failed', $exitCode);
 }
 
 $img = @imagecreatefrompng($tmpOutPng);
@@ -96,6 +68,8 @@ if ($img !== false) {
 }
 
 
-@rename($tmpOutPng, $cacheFile);
+if (!rename($tmpOutPng, $cacheFile)) {
+    throw new RuntimeException('Image cache update failed');
+}
 header('Content-Type: image/png');
 readfile($cacheFile);

@@ -1,78 +1,40 @@
 <?php
 require_once __DIR__ . '/../../../app/cors.php';
-include __DIR__ . "/utils.php";
-
-// Allow 5 minutes for a download
+require_method(['POST']);
+require_once __DIR__ . '/utils.php';
+header('Cache-Control: no-store');
 set_time_limit(300);
-// Require more memory than largest dump file
-ini_set('memory_limit', '256M');
+$started = microtime(true);
 
-// Start timer
-$time_start = microtime(true);
-
-// Only allow POST requests
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    die('Method Not Allowed. Please use POST.');
+if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') {
+    api_error(415, 'Expected application/json.');
+}
+$body = file_get_contents('php://input', false, null, 0, 4097);
+if (strlen($body) > 4096) {
+    api_error(413, 'Request too large.');
+}
+try {
+    $request = download_request($body);
+} catch (InvalidArgumentException $error) {
+    api_error(400, $error->getMessage());
 }
 
-// Expect JSON in the post body
-$json_data = json_decode(file_get_contents('php://input'), true);
-
-// Check if JSON decode was successful
-if (json_last_error() !== JSON_ERROR_NONE) {
-    http_response_code(400);
-    die('Invalid JSON data: ' . json_last_error_msg());
+$email = $request['email'];
+$domain = substr(strrchr($email, '@'), 1) . '.';
+if (!checkdnsrr($domain, 'MX') && !checkdnsrr($domain, 'A')) {
+    api_error(400, 'A valid email domain is required.');
 }
-
-// Get the parameters from JSON POST data
-$agree = isset($json_data['agree']) ? $json_data['agree'] : '';
-$email = isset($json_data['email']) ? $json_data['email'] : '';
-
-// Validate the agree parameter
-if ($agree !== 'yes') {
-    http_response_code(400);
-    die('You must agree to the terms to download.');
-}
-
-// Validate the email parameter
-if (empty($email) || !validEmail($email)) {
-    http_response_code(400);
-    die('A valid email address is required.');
-}
-
-if (isset($json_data['file'])) {
-    $file = $json_data['file'];
-    downloadFile($file);
-}
-else if (isset($json_data['start']) && isset($json_data['end'])) {
-    $startTimestamp = filter_var($json_data['start'], FILTER_VALIDATE_INT);
-    $endTimestamp = filter_var($json_data['end'], FILTER_VALIDATE_INT);
-    if ($startTimestamp === false || $endTimestamp === false) {
-        http_response_code(400);
-        die('Invalid timestamp values provided.');
-    }
-    if ($startTimestamp > $endTimestamp) {
-        http_response_code(400);
-        die('Start date must be on or before end date.');
-    }
-    try {
-        $start = (new DateTime())->setTimestamp($startTimestamp);
-        $end = (new DateTime())->setTimestamp($endTimestamp);
-    } catch (Exception $e) {
-        http_response_code(400);
-        die('Invalid timestamp values provided.');
-    }
+if (isset($request['file'])) {
+    downloadFile($request['file']);
+} else {
+    list($start, $end) = reading_range($request, EXPORT_DAYS);
     downloadHistory($start, $end);
 }
-else {
-    http_response_code(400);
-    die('Either a file or a time range (start and end) must be specified.');
+
+// A logging failure must never append error text to the ZIP.
+unset($request['email']);
+try {
+    logDownload(microtime(true) - $started, json_encode($request), $email);
+} catch (Throwable $error) {
+    log_failure($error);
 }
-
-
-$time_end = microtime(true);
-$time = $time_end - $time_start;
-
-// Log request and duration
-logDownload($time, json_encode($json_data), $email);

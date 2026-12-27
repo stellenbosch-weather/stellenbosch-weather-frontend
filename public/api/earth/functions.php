@@ -2,13 +2,6 @@
 require_once __DIR__ . '/../../../app/paths.php';
 
 
-function exit_json_message($message)
-{
-    http_response_code(400);
-    echo $message;
-    exit;
-}
-
 function fetch_clouds($useCache, $cloudUrl, $cloudFile, $cloudTtlSeconds)
 {
     if ($useCache && file_exists($cloudFile)) {
@@ -22,6 +15,7 @@ function fetch_clouds($useCache, $cloudUrl, $cloudFile, $cloudTtlSeconds)
         'http' => array(
             'method' => 'GET',
             'timeout' => 20,
+            'follow_location' => 0,
             'header' => "User-Agent: weather-stellenbosch-api/1.0\r\n",
         ),
         'ssl' => array(
@@ -30,16 +24,17 @@ function fetch_clouds($useCache, $cloudUrl, $cloudFile, $cloudTtlSeconds)
         ),
     );
     $context = stream_context_create($opts);
-    $cloudData = @file_get_contents($cloudUrl, false, $context);
+    $cloudData = @file_get_contents($cloudUrl, false, $context, 0, 16777217);
 
-    if ($cloudData !== false && strlen($cloudData) > 0) {
-        @file_put_contents($cloudFile, $cloudData);
-        if (file_exists($cloudFile) && filesize($cloudFile) > 0) {
-            return true;
-        }
+    if (!$cloudData || strlen($cloudData) > 16777216) {
+        return false;
     }
-
-    return false;
+    $info = getimagesizefromstring($cloudData);
+    if (!$info || $info[2] !== IMAGETYPE_PNG || $info[0] !== 2048 || $info[1] !== 1024) {
+        return false;
+    }
+    publish_cache($cloudFile, $cloudData);
+    return true;
 }
 
 function apply_cloud_overlay($earthDayTexturePath, $earthNightTexturePath, $cloudFile)
@@ -47,23 +42,17 @@ function apply_cloud_overlay($earthDayTexturePath, $earthNightTexturePath, $clou
     // Manually apply cloud overlay to earth day/night textures, as xplanet messes it up
     $earthDayImage = imagecreatefromjpeg($earthDayTexturePath);
     if (!$earthDayImage) {
-        http_response_code(500);
-        echo "Failed to load earth day texture";
-        exit;
+        throw new RuntimeException("Failed to load earth day texture");
     }
 
     $earthNightImage = imagecreatefromjpeg($earthNightTexturePath);
     if (!$earthNightImage) {
-        http_response_code(500);
-        echo "Failed to load earth night texture";
-        exit;
+        throw new RuntimeException("Failed to load earth night texture");
     }
 
     $cloudImage = imagecreatefrompng($cloudFile);
     if (!$cloudImage) {
-        http_response_code(500);
-        echo "Failed to load cloud texture";
-        exit;
+        throw new RuntimeException("Failed to load cloud texture");
     }
 
 // Day
@@ -77,13 +66,8 @@ function apply_cloud_overlay($earthDayTexturePath, $earthNightTexturePath, $clou
 
 
 // Save processed images to temp files
-    $tmpDayFile = tempnam(runtime_path('tmp'), 'xpearth_day_');
-    $tmpNightFile = tempnam(runtime_path('tmp'), 'xpearth_night_');
-    if ($tmpDayFile === false || $tmpNightFile === false) {
-        http_response_code(500);
-        echo "Failed to create temp image files";
-        exit;
-    }
+    $tmpDayFile = temporary_directory() . '/day.png';
+    $tmpNightFile = temporary_directory() . '/night.png';
 
 // Save earth with cloud images to tmp
     imagepng($earthDayImage, $tmpDayFile);
@@ -105,7 +89,7 @@ function crop_image($tmpOutPng) {
 
     $img = imagecreatefrompng($tmpOutPng);
     if (!$img) {
-        exit_json_message("Failed to load rendered image for cropping");
+        throw new RuntimeException("Failed to load rendered image for cropping");
     }
 
 // Find content bounds
@@ -123,6 +107,10 @@ function crop_image($tmpOutPng) {
                 $bounds['bottom'] = max($bounds['bottom'], $y);
             }
         }
+    }
+
+    if ($bounds['right'] < $bounds['left'] || $bounds['bottom'] < $bounds['top']) {
+        throw new RuntimeException('Empty Earth rendering');
     }
 
 // Add border

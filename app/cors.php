@@ -1,35 +1,58 @@
 <?php
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+umask(0077);
+header_remove('X-Powered-By');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: no-referrer');
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+header('Vary: Origin');
 
-require_once __DIR__ . '/settings-loader.php';
+function api_error($status, $message) {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(['error' => $message]);
+    exit;
+}
+
+function log_failure(Throwable $error) {
+    // Exception messages and traces may include connection details or user data.
+    error_log(sprintf('%s (%s) in %s line %d', get_class($error), $error->getCode(),
+        basename($error->getFile()), $error->getLine()));
+}
+
+set_exception_handler(function (Throwable $error) {
+    log_failure($error);
+    if (!headers_sent()) {
+        header_remove('Content-Disposition');
+        header_remove('Content-Length');
+        api_error(500, 'Unable to complete request.');
+    }
+});
+
 require_once __DIR__ . '/paths.php';
-
+require_once __DIR__ . '/validation.php';
+ini_set('error_log', runtime_file('log', 'php_errors.log'));
 set_time_limit(10);
 
-ini_set('log_errors', '1');
-ini_set('error_log', dirname(__DIR__) . '/var/log/php_errors.log');
-error_reporting(E_ALL);
-
-$settings = loadSettings();
-if($settings['general']['debug']) {
-    ini_set('display_errors', '1');
-} else {
-    ini_set('display_errors', '0');
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+if ($origin === 'https://weather.sun.ac.za' ||
+    (PHP_SAPI === 'cli-server' && $origin === 'http://localhost:8082')) {
+    header('Access-Control-Allow-Origin: ' . $origin);
+    header('Access-Control-Allow-Methods: GET, HEAD, POST, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type');
 }
-
-$allowedOrigins = array(
-    'http://localhost:8082',
-    'http://weather.sun.ac.za',
-    'https://weather.sun.ac.za'
-);
-
-$origin = isset($_SERVER['HTTP_ORIGIN']) ? $_SERVER['HTTP_ORIGIN'] : '';
-if (in_array($origin, $allowedOrigins)) {
-    header("Access-Control-Allow-Origin: " . $origin);
-    header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
-    header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With");
-}
-
-// Exit early if this is a preflight OPTIONS request
-if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(204);
     exit;
+}
+
+function require_method($methods) {
+    if (!in_array($_SERVER['REQUEST_METHOD'], $methods, true)) {
+        header('Allow: ' . implode(', ', $methods) . ', OPTIONS');
+        api_error(405, 'Method not allowed.');
+    }
 }
