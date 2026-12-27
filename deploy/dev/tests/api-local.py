@@ -1,4 +1,5 @@
 """Local integration tests with the README sample database and PHP with GD, ZIP and pdo_mysql."""
+import fcntl
 import hashlib
 import io
 import json
@@ -31,6 +32,9 @@ def request(path, status, body=None):
         assert response.headers['X-Content-Type-Options'] == 'nosniff'
         assert response.headers['X-Frame-Options'] == 'DENY'
         assert "default-src 'none'" in response.headers['Content-Security-Policy']
+        assert 'camera=()' in response.headers['Permissions-Policy']
+        if status == 503 and path != 'health/':
+            assert response.headers['Retry-After'] == '10'
         return content
 
 
@@ -70,11 +74,23 @@ with tempfile.TemporaryDirectory() as folder:
                             '[paths]\ndata_dumps=' + folder + '\n')
         settings.chmod(0o600)
         assert json.loads(request('current/', 200))['TimeStamp']
+        assert json.loads(request('health/', 503))['status'] == 'critical'
         assert len(json.loads(request('history/?start=1794261600&end=1794347999', 200))) == 1440
         request('history/?start=0&end=700000', 400)
         request('download/', 405)
         request('download/', 413, b' ' * 4097)
         assert json.loads(request('forecast/', 200))['data_source'] == 'cache'
+        forecast = cache / 'met-no-stellenbosch-forecast.json'
+        forecast.write_text(json.dumps({'expires': 'yesterday', 'properties': {'timeseries': []}}))
+        with (cache / (forecast.name + '-0.lock')).open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            assert json.loads(request('forecast/', 200))['data_source'] == 'stale'
+            os.utime(forecast, (1, 1))
+            request('forecast/', 503)
+        with (cache / 'download-0.lock').open('a') as first, (cache / 'download-1.lock').open('a') as second:
+            fcntl.flock(first, fcntl.LOCK_EX)
+            fcntl.flock(second, fcntl.LOCK_EX)
+            request('download/', 503, json.dumps(dict(agree='yes', email='test@example.com', file='mm')).encode())
         for image in ['moon/', 'earth/']:
             png = request(image, 200)
             if image == 'moon/':

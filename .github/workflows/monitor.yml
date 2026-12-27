@@ -1,0 +1,17 @@
+name: Public weather monitor
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions:
+  contents: read
+jobs:
+  monitor:
+    if: github.event_name == 'workflow_dispatch' || vars.WEATHER_MONITOR == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 deploy/check-public.py

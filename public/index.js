@@ -95,6 +95,9 @@ async function refreshForecast() {
             setAlertMessage('Error fetching forecast data', 'warning')
         } else {
             updateForecast(data);
+            if (data.data_source === "stale") {
+                setAlertMessage("Forecast refresh delayed. Showing the last available forecast.", "warning");
+            }
         }
 
     } catch (error) {

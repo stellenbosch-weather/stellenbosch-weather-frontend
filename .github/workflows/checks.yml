@@ -1,0 +1,28 @@
+name: Weather checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Apache and PHP extensions
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apache2-bin php8.3-cli php8.3-gd php8.3-mysql php8.3-zip
+          sudo update-alternatives --set php /usr/bin/php8.3
+      - name: Check collectors and frontend
+        run: |
+          python3 -m unittest discover -s services/sonbesie/tests -q
+          for test in deploy/dev/tests/*.cjs; do node "$test"; done
+      - name: Check PHP and static headers
+        run: |
+          find app public/api deploy/dev -name '*.php' -print0 | xargs -0 -n1 php -l
+          php deploy/dev/tests/controls.php
+          bash deploy/dev/tests/headers.sh
+      - name: Check API against disposable MariaDB
+        run: bash deploy/dev/tests/integration.sh

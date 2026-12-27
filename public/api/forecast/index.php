@@ -6,22 +6,13 @@ header('Content-Type: application/json');
 
 $cache_file = runtime_file('cache', 'met-no-stellenbosch-forecast.json');
 
-$serve_cache = false;
-$cached_response = null;
-
-if (file_exists($cache_file)) {
-    $cached_response = file_get_contents($cache_file);
-    $data = json_decode($cached_response, true);
-
-    if (isset($data['expires']) && time() < strtotime($data['expires'])) {
-        $serve_cache = true;
-    }
-}
-
-if ($serve_cache) {
-    $data['data_source'] = 'cache';
-    echo json_encode($data);
-} else {
+require_once __DIR__ . '/../../../app/workload.php';
+$source = refresh_cache($cache_file, function () use ($cache_file) {
+    if (!is_file($cache_file)) return false;
+    $data = json_decode(file_get_contents($cache_file), true);
+    return isset($data['expires']) && time() < strtotime($data['expires'])
+        && is_array($data['properties']['timeseries'] ?? null);
+}, function () use ($cache_file) {
     // Cache is stale or doesn't exist, fetch new data
     $url = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
     $opts = [
@@ -42,7 +33,7 @@ if ($serve_cache) {
     $lat = -33.9321;
     $lon = 18.8602;
 
-    $response = file_get_contents("$url?lat=$lat&lon=$lon", false, $context, 0, 2097153);
+    $response = @file_get_contents("$url?lat=$lat&lon=$lon", false, $context, 0, 2097153);
 
     if ($response !== false && strlen($response) <= 2097152) {
         // Parse headers
@@ -57,7 +48,7 @@ if ($serve_cache) {
         // Decode JSON response
         $data = json_decode($response, true);
         if (!is_array($data['properties']['timeseries'] ?? null)) {
-            api_error(502, 'Invalid forecast response.');
+            throw new RuntimeException('Invalid forecast response.');
         }
 
         // Add header info if available
@@ -72,9 +63,13 @@ if ($serve_cache) {
         $json_response = json_encode($data);
         publish_cache($cache_file, $json_response);
 
-        $data['data_source'] = 'fresh';
-        echo json_encode($data);
     } else {
-        api_error(502, 'Forecast unavailable.');
+        throw new RuntimeException('Forecast unavailable.');
     }
+});
+$data = json_decode(file_get_contents($cache_file), true);
+if (!is_array($data['properties']['timeseries'] ?? null)) {
+    api_error(502, 'Forecast unavailable.');
 }
+$data['data_source'] = $source;
+echo json_encode($data, JSON_THROW_ON_ERROR);

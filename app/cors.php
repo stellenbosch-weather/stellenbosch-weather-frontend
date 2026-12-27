@@ -4,6 +4,11 @@ ini_set('log_errors', '1');
 error_reporting(E_ALL);
 umask(0077);
 header_remove('X-Powered-By');
+header("Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()");
+header("Cache-Control: no-cache");
+if (isset($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] === "on") {
+    header("Strict-Transport-Security: max-age=86400");
+}
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: no-referrer');
@@ -37,6 +42,12 @@ require_once __DIR__ . '/paths.php';
 require_once __DIR__ . '/validation.php';
 ini_set('error_log', runtime_file('log', 'php_errors.log'));
 set_time_limit(10);
+// Preserve stricter hosting limits.
+$memory = trim(ini_get('memory_limit'));
+if ($memory === '-1' || (preg_match('/^(\d+)([KMG]?)$/i', $memory, $parts)
+    && $parts[1] * ['' => 1, 'K' => 1024, 'M' => 1048576, 'G' => 1073741824][strtoupper($parts[2])] > 134217728)) {
+    ini_set('memory_limit', '128M');
+}
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 if ($origin === 'https://weather.sun.ac.za' ||

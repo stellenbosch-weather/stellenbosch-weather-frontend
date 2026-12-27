@@ -19,6 +19,10 @@ try {
     api_error(400, $error->getMessage());
 }
 
+require_once __DIR__ . '/../../../app/workload.php';
+$exportSlot = try_slot('download', 2);
+if (!$exportSlot) busy_response();
+
 $email = $request['email'];
 $domain = substr(strrchr($email, '@'), 1) . '.';
 if (!checkdnsrr($domain, 'MX') && !checkdnsrr($domain, 'A')) {

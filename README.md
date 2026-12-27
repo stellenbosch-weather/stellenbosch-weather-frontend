@@ -86,8 +86,8 @@ returns JSON errors, and logs exceptions without their arguments or messages
 in `var/log/php_errors.log`. Keep FPM display_errors off and log_errors on
 for startup failures too. The shared debug flag no longer enables web output.
 Only serve `public/`. The HTML pages include referrer and basic content policies.
-An administrator can include `deploy/static-headers.conf` in the Apache virtual
-host for additional HTML response headers. It requires mod_headers.
+Additional browser headers use `public/.htaccess` with mod_headers and
+AllowOverride FileInfo. See the rollout checks below before deployment.
 
 History accepts up to seven days. Downloads require an application/json POST
 of at most 4096 bytes with agreement and email, plus either an archive ID or
@@ -133,3 +133,60 @@ docker run --rm --network host -v "$PWD:/app:ro" -w /app stellenbosch-weather-de
 The test server listens on loopback only. The checkout stays read-only and
 the suite writes its fixtures and generated files under the container's /tmp.
 Stop the sample database afterwards if you started it for this run.
+
+## Hardening rollout and verification
+
+Use the workspace deployment instructions. Pause the three collectors and let
+old processes finish before changing from PID files to advisory locks. Keep
+the existing public_html symlink. These changes do not switch deployment
+layouts, change database grants or install cron entries.
+
+- Verify Apache permits `FileInfo` overrides in public/ or ignores .htaccess
+  altogether. A restricted override list may cause HTTP 500. Check HTML,
+  JavaScript and an API route immediately after rollout. If overrides are
+  disabled, the administrator can use deploy/static-headers.conf instead.
+  With mod_headers enabled expect a one-hour static asset lifetime, HTML
+  revalidation and a report-only CSP for review in browser developer tools.
+  HTTPS responses advertise one day of HSTS for this host only. Check for
+  existing host-level policies before rollout. Run `bash deploy/dev/tests/headers.sh`
+  locally with Apache 2.4 on Debian/Ubuntu and port 19873 free.
+- PHP caps memory at 128 MiB when the host allows more. Verify
+  /usr/bin/timeout is available to FPM for the 20-second xplanet deadline.
+  Two concurrent downloads are allowed per shared cache directory. Each
+  forecast or image has one refresh slot. During refresh or failure a cached
+  result up to 24 hours old carries X-Weather-Cache: stale and no-store.
+  Forecast JSON also reports data_source=stale. A busy resource with no
+  fallback returns 503 with Retry-After. Leave lock files in var/cache and
+  var/run in place. Per-client request limits require a host or proxy policy.
+- GET /api/health/ returns status and age_seconds from SB_TMin in SAST.
+  Warning starts at five minutes. Missing readings, timestamps over a minute
+  ahead or readings at least 15 minutes old return critical and HTTP 503.
+  Database errors use the standard generic 500 response.
+- Each scheduled collector writes var/run/{TMin,THour,Thermocouple,TDay}.json
+  with last attempt, success, latest reading, insert count and failure count.
+  Timeouts in seconds can be overridden via WEATHER_DB_TIMEOUT (connect, 5),
+  WEATHER_HTTP_TIMEOUT (10), WEATHER_DEADLINE (45 for minutes, 180 otherwise),
+  WEATHER_CATCHUP_TIMEOUT (90) and WEATHER_CATCHUP_DEADLINE (600 from the
+  catch-up decision). Requests above five records (65 for Thermocouple) or
+  explicit --records use catch-up settings. Network reads retry twice with
+  one and two seconds of backoff. The process deadline covers database waits.
+- After all four jobs have completed, run `python services/monitor.py --check`.
+  Exit codes 0, 1 and 2 denote healthy, warning and critical. See
+  services/monitor.py for age limits. Other thresholds are 80/90 percent
+  disk utilisation and 3/10 consecutive failed attempts. Verify cron mail
+  delivery before enabling the commented five-minute job in deploy/crontab.example.
+  Scheduled checks print changes and recoveries. The external GitHub monitor
+  runs manually or every six hours when repository variable WEATHER_MONITOR
+  is true. It checks TLS expiry and two public readings 90 seconds apart.
+  Configure GitHub Actions failure notifications for the operator.
+- `python services/cleanup.py` previews abandoned workspaces. Enable the
+  example cron line with --apply to remove only matching workspaces and
+  files older than 24 hours. Download records in `weatheDataDownload` are
+  kept indefinitely. Cleanup never accesses the database or historical archives.
+
+GitHub Actions runs checks on pushes and pull requests. Reproduce the
+integration job with `bash deploy/dev/tests/integration.sh` with port 13316
+free. It creates and stops a disposable MariaDB container using synthetic
+data. Set WEATHER_TEST_PHP73=1 to also test with the local PHP 7.3 image.
+Dependabot checks pip and Actions weekly. Update chart script versions and
+SHA-384 integrity attributes together on all pages that include them.

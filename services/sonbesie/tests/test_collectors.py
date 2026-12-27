@@ -69,7 +69,7 @@ class CollectorCompatibilityTests(unittest.TestCase):
                     pass
 
             # Older MySQLdb rejects autocommit as a connect() keyword.
-            def connect(host, user, passwd, db, port):
+            def connect(host, user, passwd, db, port, connect_timeout):
                 return Connection()
 
             class Config(object):
