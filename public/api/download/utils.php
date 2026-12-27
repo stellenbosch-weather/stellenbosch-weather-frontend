@@ -47,11 +47,28 @@ function send_zip($path, $name) {
         || $opened['dev'] !== $file['dev'] || ($opened['mode'] & 0170000) !== 0100000) {
         throw new RuntimeException('Cannot open archive');
     }
+    // A PHP output buffer can otherwise accumulate the entire historical archive.
+    while (ob_get_level() > 0) {
+        if (!ob_end_clean()) {
+            throw new RuntimeException('Cannot disable download buffering');
+        }
+    }
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="' . $name . '"');
     header('Content-Length: ' . $opened['size']);
-    fpassthru($stream);
-    fclose($stream);
+    try {
+        $remaining = $opened['size'];
+        while ($remaining > 0) {
+            $chunk = fread($stream, min(65536, $remaining));
+            if ($chunk === false || $chunk === '') {
+                throw new RuntimeException('Archive read failed');
+            }
+            echo $chunk;
+            $remaining -= strlen($chunk);
+        }
+    } finally {
+        fclose($stream);
+    }
 }
 
 function write_csv_row($stream, $row) {

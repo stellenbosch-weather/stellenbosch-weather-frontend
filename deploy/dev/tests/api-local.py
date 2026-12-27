@@ -53,7 +53,8 @@ with tempfile.TemporaryDirectory() as folder:
     base = 'http://' + address
     settings = site / 'web.ini'
     env = dict(os.environ, WEATHER_WEB_SETTINGS=str(settings))
-    server = subprocess.Popen(['php', '-S', address, '-t', 'public'], cwd=site, env=env)
+    server = subprocess.Popen(['php', '-d', 'memory_limit=128M', '-d', 'output_buffering=On',
+                               '-S', address, '-t', 'public'], cwd=site, env=env)
     try:
         for attempt in range(50):
             try:
@@ -94,6 +95,23 @@ with tempfile.TemporaryDirectory() as folder:
                     digest.update(line)
             assert lines == 90542  # header plus one row per reading
             print('Three-month export passed, CSV SHA-256:', digest.hexdigest())
+        # Read-only archive larger than the PHP memory limit, with output buffering enabled.
+        large = site / 'SB_TMin_2010-2020.zip'
+        with zipfile.ZipFile(large, 'w') as archive:
+            with archive.open('sample.csv', 'w') as csv:
+                for _ in range(174):
+                    csv.write(b'1,2,3,4\n' * 131072)
+        large.chmod(0o400)
+        body = json.dumps(dict(agree='yes', email='test@example.com', file='sb20102020')).encode()
+        req = urllib.request.Request(base + '/api/download/', data=body,
+                                     headers={'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=60) as response, large.open('rb') as expected:
+            assert response.status == 200 and response.headers.get_filename() == large.name
+            assert int(response.headers['Content-Length']) == large.stat().st_size
+            for block in iter(lambda: expected.read(1048576), b''):
+                assert response.read(len(block)) == block
+            assert not response.read(1)
+        print('Large read-only ZIP matched with PHP buffering enabled.')
         with zipfile.ZipFile(site / 'WeatherMM.zip', 'w') as archive:
             archive.writestr('sample.csv', 'test')
         body = json.dumps(dict(agree='yes', email='test@example.com', file='mm')).encode()
