@@ -61,10 +61,8 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
     <a href="/">Home</a>
     <a href="/forecasts/">Forecasts</a>
     <a href="/graphs/">Graphs</a>
-    <a href="/analysis/">Analyse</a>
     <a href="/download/">Download</a>
     <a href="http://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall" target="_blank" rel="noopener">Rainfall</a>
-    <a href="/api/" aria-current="page">Data API</a>
     <a href="/about/">About</a>
 </nav>
 <h1>Weather data and API</h1>
@@ -142,7 +140,7 @@ timeout. Respect <code>Retry-After</code> on 429 or 503.</p>
 </section>
 <section id="compare">
 <h2>Compare periods and find extremes</h2>
-<p><a href="/analysis/">Use the analysis form</a> or call <code>GET /api/analysis/</code>.
+<p>Call <code>GET /api/analysis/</code>.
 Choose one <code>station</code> and one <code>field</code> marked “min mean max” or “sum”.
 Supply <code>start</code> and <code>end</code> as inclusive YYYY-MM-DD dates in SAST.
 Add <code>compare_start</code> and <code>compare_end</code> for a second period.

@@ -33,18 +33,6 @@
         graph(measurement, source) {
             track('weather_graph_view', {station_id: 'sb', measurement, graph_source: source, history_range: 'day'});
         },
-        analysis({station, field, metric, periods}, format) {
-            const params = {
-                station_id: station.id, measurement: field, analysis_type: metric,
-                history_range: range(periods[0].start, periods[0].end)
-            };
-            if (format) {
-                track('weather_export', {...params, export_format: format});
-                return;
-            }
-            track('weather_analysis', params);
-            if (periods.length === 2) track('weather_comparison', params);
-        },
         download(station, start, end) {
             track('weather_download', {
                 station_id: station === 'sb20102020' ? 'sb' : station,

@@ -200,7 +200,7 @@ was published after domain verification.
 
 - [x] Review usage, feedback, data quality and serving cost.
 - [x] Implement period comparisons and observed extremes for all seven
-  stations. Add compact JSON and CSV reports and a [comparison form](../public/analysis/index.html).
+  stations. Add compact JSON and CSV reports.
 - [x] Add solar energy and growing degree days for Sonbesie, with explicit
   assumptions and independent checks. See [analysis methods](analysis.md).
 - [x] Expose the same results through [HTTP](../public/api/analysis/index.php)
@@ -224,7 +224,7 @@ Count successful operations separately from discovery and setup. Exclude
 automated checks and background polling from demand estimates.
 
 - [x] **5.1** Share [one Google tag](../public/analytics.js) across the five
-  existing pages, the analysis form and API guide using measurement ID
+  existing pages and API guide using measurement ID
   `G-4DYH19E386`. Strip query strings and fragments from the configured page
   location and reduce the referrer to its origin.
 - [x] **5.2** Record the frontend events below with `access_channel=web`.
@@ -252,15 +252,11 @@ automated checks and background polling from demand estimates.
 | Event | When it counts |
 | --- | --- |
 | `weather_graph_view` | Each series displayed on a nonempty history load, newly checked measurement or home temperature chart. Use `graph_source` to distinguish `history`, `selection` and `home`. |
-| `weather_analysis` | A report renders, including reports with incomplete coverage. |
-| `weather_comparison` | A two-period report renders. This is a subset of analyses. |
-| `weather_export` | A user clicks CSV or JSON on a report. This measures intent. |
 | `weather_download` | A nonempty ZIP response reaches the browser and saving starts. Disk writes cannot be confirmed. |
 | `api_docs_view` | The API guide loads, once per page. |
 | `mcp_setup_view` | The setup heading enters the viewport, once per page in browsers with IntersectionObserver. |
 
-Use catalogue `station_id` and `measurement`, calculation `analysis_type`
-and `export_format` where applicable. The inclusive first period or download
+Use catalogue `station_id`, `measurement` and `export_format` where applicable. The inclusive download
 range determines `history_range` (up to 1, 7, 31 or 366 days, then
 `multi_year`, or `archive` for fixed ZIPs). Keep emails, raw dates, free
 text, request bodies and URLs out of custom event parameters.

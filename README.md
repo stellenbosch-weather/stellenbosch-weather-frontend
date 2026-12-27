@@ -85,7 +85,7 @@ before the local fix. The production FPM error log requires administrator access
 
 ## Period analysis
 
-The [comparison page](public/analysis/index.html), `/api/analysis/` and
+The `/api/analysis/` endpoint and
 MCP `get_weather_analysis` share [one implementation](app/analysis.php).
 See [methods and validation](docs/analysis.md) for input requirements,
 aggregation rules and missing data behaviour.

@@ -8,10 +8,8 @@ MENU = [
     ('Home', '/'),
     ('Forecasts', '/forecasts/'),
     ('Graphs', '/graphs/'),
-    ('Analyse', '/analysis/'),
     ('Download', '/download/'),
     ('Rainfall', 'http://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall'),
-    ('Data API', '/api/'),
     ('About', '/about/'),
 ]
 
@@ -48,14 +46,16 @@ class SiteMenu(HTMLParser):
 
 class NavigationTest(unittest.TestCase):
     def test_site_menu(self):
-        for _, url in MENU:
-            if url.startswith('/'):
-                with self.subTest(url=url):
-                    page = PUBLIC / url.strip('/') / ('index.php' if url == '/api/' else 'index.html')
-                    menu = SiteMenu()
-                    menu.feed(page.read_text(encoding='utf-8'))
-                    self.assertEqual(menu.links, MENU)
-                    self.assertEqual(menu.current, [url])
+        for url in [path for _, path in MENU if path.startswith('/')] + ['/api/']:
+            with self.subTest(url=url):
+                page = PUBLIC / url.strip('/') / ('index.php' if url == '/api/' else 'index.html')
+                menu = SiteMenu()
+                menu.feed(page.read_text(encoding='utf-8'))
+                self.assertEqual(menu.links, MENU)
+                self.assertEqual(menu.current, [] if url == '/api/' else [url])
+                self.assertNotIn('href="/analysis/', page.read_text())
+                if url == '/download/':
+                    self.assertIn('href="/api/">Data API</a>', page.read_text())
 
 
 if __name__ == '__main__':

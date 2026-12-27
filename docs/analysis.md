@@ -1,7 +1,6 @@
 # Period analysis
 
-The [comparison page](../public/analysis/index.html) uses
-`GET /api/analysis/`. Choose a single station, field and inclusive SAST
+Use `GET /api/analysis/`. Choose a single station, field and inclusive SAST
 calendar range. Supply both comparison dates to add a second period.
 The HTTP parameter is `station`. MCP uses `station_id` and returns the
 same JSON data, including a source URL. HTTP also offers `format=csv`
