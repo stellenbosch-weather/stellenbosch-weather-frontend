@@ -18,14 +18,17 @@ jobs:
       - name: Check collectors and frontend
         run: |
           python3 -m unittest discover -s services/sonbesie/tests -q
+          python3 deploy/dev/tests/navigation.py
+          python3 deploy/dev/tests/dc_rainfall.py
           python3 deploy/dev/tests/catalogue.py
           python3 deploy/dev/tests/ga4_worker.py
           python3 deploy/dev/tests/usage_rotation.py
           for test in deploy/dev/tests/*.cjs; do node "$test"; done
       - name: Check PHP and static headers
         run: |
-          find app public/api public/mcp deploy/dev -name '*.php' -print0 | xargs -0 -n1 php -l
+          find app public/api public/rainfall public/mcp deploy/dev -name '*.php' -print0 | xargs -0 -n1 php -l
           php deploy/dev/tests/controls.php
+          php deploy/dev/tests/rainfall.php
           bash deploy/dev/tests/headers.sh
       - name: Check API against disposable MariaDB
         run: bash deploy/dev/tests/integration.sh

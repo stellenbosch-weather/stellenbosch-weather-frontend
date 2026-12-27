@@ -1,0 +1,74 @@
+main {font-variant-numeric:tabular-nums}
+.heading,.legend {display:flex;align-items:center;justify-content:space-between;gap:.5rem 1rem;flex-wrap:wrap}
+main button {cursor:pointer;color:inherit;background:none;font:inherit;border:0}
+main button:focus-visible {outline:3px solid var(--bs-primary);outline-offset:-3px}
+#status:not(:empty) {padding:.75rem;background:var(--bs-warning-bg-subtle);margin-bottom:1rem}
+.scale i {display:inline-block;background:linear-gradient(to right,#fff,#a3d4ef,#195b91);width:9rem;height:.8rem;margin:0 .4rem;border:1px solid var(--bs-border-color)}
+.table {white-space:nowrap}
+thead th {position:sticky;top:0;z-index:2;box-shadow:inset 0 -1px var(--bs-border-color)}
+tr>th:first-child {text-align:left}
+.table .year th {padding:0}
+.year button {width:100%;padding:.5rem;text-align:left}
+.year button:before {content:'›';display:inline-block;margin-right:.55rem;transition:transform .15s}
+.year:hover button {color:var(--bs-link-hover-color)}
+.year button[aria-expanded=true]:before {transform:rotate(90deg)}
+.year {cursor:pointer;scroll-margin-top:44px}
+.year.complete td:last-child {font-weight:bold}
+.level1 {--bs-table-bg:#e3f2fc}
+.level2 {--bs-table-bg:#baddf4}
+.level3 {--bs-table-bg:#8cc5e9}
+.level4 {--bs-table-bg:#3679ae;--bs-table-color:white}
+.level5 {--bs-table-bg:#195b91;--bs-table-color:white}
+.table td[colspan] {padding:0;--bs-table-bg:var(--bs-tertiary-bg);white-space:normal;text-align:left}
+section {padding:1rem}
+.lcao {--series:#2869b0}
+.sb {--series:#008274}
+.elsenburg {--series:#d67820}
+.mm {--series:#7952a1}
+.ee {--series:#008274}
+.mr {--series:#a34776}
+.dc {--series:#c4414e}
+.rm {--series:#717c24}
+.legend {font-size:.89rem}
+.legend span:before,.month-tip span:first-child:before {content:"";width:.8em;height:.8em;background:var(--series);display:inline-block;border-radius:3px;margin-right:.4em}
+.chart {display:flex;position:relative;height:220px;margin:1.6rem 0 2.1rem 2.6rem;background:linear-gradient(var(--bs-border-color) 1px,transparent 1px) 0 0 / 100% 25%;border-bottom:1px solid var(--bs-border-color)}
+.axis {position:absolute;left:-2.6rem;top:-.7em;bottom:-.7em;width:2rem;display:flex;flex-direction:column;justify-content:space-between;text-align:right}
+.chart button,.axis {font-size:.83rem;color:var(--bs-secondary-color)}
+.chart button {display:flex;align-items:end;justify-content:center;gap:3%;position:relative;flex:1;min-width:0;padding:0 1%}
+.chart button.selected {background:#257aca0c}
+.chart button span {position:absolute;bottom:-1.7rem}
+.chart i {background:var(--series);flex:1;max-width:36px;border-radius:3px 3px 0 0}
+.chart .partial {background:repeating-linear-gradient(135deg,var(--series) 0 3px,transparent 3px 5px)}
+.month-tip {position:absolute;z-index:1;pointer-events:none;width:max-content;max-width:100%;padding:.5rem .75rem;font-size:.875rem;font-weight:400}
+.month-tip>div {display:flex;justify-content:space-between;gap:1rem}
+.month-tip span:last-child {white-space:nowrap}
+@media(max-width:1000px){
+ table {font-size:.82rem}
+ .table :is(th,td) {padding-inline:.25rem}
+ .year button {padding-inline:.35rem}
+}
+@media(max-width:850px){
+ table,tbody,tr,td[colspan] {display:block}
+ thead {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ .year {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));scroll-margin-top:0}
+ .year th {grid-column:1 / 4}
+ .year th,.year td:last-child {--bs-table-bg:var(--bs-tertiary-bg)}
+ .year td:last-child {grid-column:4 / 7;grid-row:1;text-align:right;padding-right:.65rem}
+ .year td:last-child:before {content:"Total  "}
+ .year td:not(:last-child) {text-align:center;padding:.35rem 0}
+ .year td[data-month]:before {content:attr(data-month);display:block;font-size:.74rem;font-weight:600}
+ .year button {padding-left:.65rem}
+}
+@media(max-width:400px){
+ .year {grid-template-columns:repeat(4,minmax(0,1fr))}
+ .year th {grid-column:1 / 3}
+ .year td:last-child {grid-column:3 / 5}
+}
+@media(max-width:760px){
+ table {font-size:.83rem}
+ section {padding:1rem .65rem}
+ .chart {height:160px;margin-left:2rem}
+ .chart button,.axis {font-size:.67rem}
+ .chart button span {bottom:-1.3rem}
+ .legend {font-size:.83rem}
+}

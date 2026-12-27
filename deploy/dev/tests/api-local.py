@@ -20,7 +20,8 @@ root = pathlib.Path(__file__).resolve().parents[3]
 
 
 def request(path, status, body=None):
-    req = urllib.request.Request(base + '/api/' + path, data=body,
+    url = base + (path if path.startswith('/') else '/api/' + path)
+    req = urllib.request.Request(url, data=body,
                                  headers={'Content-Type': 'application/json'})
     try:
         response = urllib.request.urlopen(req, timeout=30)
@@ -40,7 +41,7 @@ def request(path, status, body=None):
 
 with tempfile.TemporaryDirectory() as folder:
     site = pathlib.Path(folder)
-    for name in ['app', 'public/api', 'public/mcp']:
+    for name in ['app', 'public/api', 'public/mcp', 'public/rainfall']:
         shutil.copytree(root / name, site / name)
     for name in ['resources', 'bin']:
         (site / name).symlink_to(root / name)
@@ -77,6 +78,12 @@ with tempfile.TemporaryDirectory() as folder:
         settings.chmod(0o600)
         assert json.loads(request('current/', 200))['TimeStamp']
         if os.getenv('WEATHER_STATION_FIXTURES'):
+            archive = json.loads(request('/rainfall/archive.php', 200))
+            assert archive[-2]['values']['Rain_mm'] == '12.3'
+            assert archive[-1]['provisional'] and archive[-1]['checked_at'] == '2024-03-02T09:00:00Z'
+            rain = json.loads(request('/rainfall/sonbesie.php', 200))
+            if '2026-11' in rain and time.time() >= 1796076000:
+                assert rain['2026-11'] == dict(value=3, complete=True, method='daily')
             import ga4_http
             ga4_http.enable(site, base, request)
             from mcp_http import check_mcp

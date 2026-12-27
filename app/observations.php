@@ -36,13 +36,23 @@ function observation_request($input, $summary) {
         array_diff($fields, array_keys($station['fields']))) {
         throw new InvalidArgumentException('Select up to six distinct field names from this station.');
     }
-    $interval = $summary ? ($input['interval'] ?? ($id === 'lcao' ? 'monthly' : 'daily')) : 'raw';
+    $dcRain = $id === 'dc' && in_array('Rain_mm', $fields, true);
+    if ($dcRain && count($fields) !== 1) {
+        throw new InvalidArgumentException('Request monthly DC Rain_mm separately from raw measurements.');
+    }
+    $interval = $summary ? ($input['interval'] ?? ($id === 'lcao' || $dcRain ? 'monthly' : 'daily')) : 'raw';
     if ($summary && !isset(PERIODS[$interval])) throw new InvalidArgumentException('Unknown interval.');
-    $days = $summary || in_array($id, ['elsenburg', 'lcao'], true) ? 366 : HISTORY_DAYS;
+    $days = $summary || $dcRain || in_array($id, ['elsenburg', 'lcao'], true) ? 366 : HISTORY_DAYS;
     list($from, $to) = reading_range($input, $days);
     $start = $from->getTimestamp();
     $end = $to->getTimestamp();
     $cadence = $station['series'][0]['cadence'];
+    if ($dcRain) {
+        $cadence = 'monthly';
+        $station['series'] = [['start' => '2014-04-01', 'end' => '2018-06-01',
+            'cadence' => $cadence, 'license' => $station['license']]];
+        $station['source_timezone'] = null;
+    }
     if ($id === 'elsenburg') {
         $change = strtotime('2012-05-01');
         if ($start < $change && $end >= $change) {
@@ -118,7 +128,7 @@ function observation_rows($db, $q) {
 function expected_samples($q, $row, $start, $end) {
     switch ($q['cadence']) {
         case 'monthly':
-            $first = $q['id'] === 'lcao';
+            $first = $q['id'] !== 'elsenburg';
             $advance = $first ? '+1 month' : 'last day of next month';
             $day = strtotime(date($first ? 'Y-m-01' : 'Y-m-t', $start));
             if ($day < $start) $day = strtotime($advance, $day);
@@ -148,10 +158,40 @@ function expected_samples($q, $row, $start, $end) {
     return (int)(floor(($end + 7200) / $step) - floor(($start + 7199) / $step));
 }
 
-function summary_periods($q, $stmt) {
+// Feed the same period and coverage calculations as the database-backed stations.
+function dc_rain_rows($q) {
+    $archive = json_decode(file_get_contents(__DIR__ . '/../public/api/dc-rainfall.json'), true, 8, JSON_THROW_ON_ERROR);
+    $buckets = [];
+    foreach ($archive as $month => $amount) {
+        $label = $month . '-01';
+        $time = strtotime($label);
+        if ($time < $q['start'] || $time > $q['end']) continue;
+        if ($q['interval'] === 'raw') {
+            yield ['time' => $label, 'values' => ['Rain_mm' => number_format($amount, 1, '.', '')]];
+            continue;
+        }
+        $date = date(PERIODS[$q['interval']][0], $time);
+        if (!isset($buckets[$date])) {
+            $buckets[$date] = ['bucket' => $date, 'samples' => 0, 'sum_Rain_mm' => 0,
+                'first_Rain_mm' => $label];
+        }
+        $bucket = &$buckets[$date];
+        $bucket['unique_times'] = $bucket['n_Rain_mm'] = ++$bucket['samples'];
+        $bucket['sum_Rain_mm'] += $amount;
+        $bucket['last_Rain_mm'] = $label;
+        unset($bucket);
+    }
+    yield from $buckets;
+}
+
+function database_summary_rows($stmt) {
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) yield $row;
+}
+
+function summary_periods($q, $rows) {
     list($format, , $advance) = PERIODS[$q['interval']];
     $cursor = strtotime(date($format, $q['start']));
-    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    $row = $rows->current();
     while ($cursor <= $q['end']) {
         $next = strtotime($advance, $cursor);
         $start = max($q['start'], $cursor);
@@ -159,7 +199,8 @@ function summary_periods($q, $stmt) {
         $data = [];
         if ($row && $row['bucket'] === date('Y-m-d H:i:s', $cursor)) {
             $data = $row;
-            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            $rows->next();
+            $row = $rows->current();
         }
         $samples = (int)($data['samples'] ?? 0);
         $duplicates = $samples - (int)($data['unique_times'] ?? 0);
@@ -264,12 +305,16 @@ function observation_json($q, $maxRows = 11000, $maxBytes = 4194304) {
     }
     $slot = try_slot('observations', 2);
     if (!$slot) observation_busy();
-    $connector = new DatabaseConnector();
-    $db = $connector->getConnection();
-    $db->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
     try {
-        $stmt = observation_rows($db, $q);
-        $rows = $summary ? summary_periods($q, $stmt) : raw_observations($stmt);
+        if ($q['id'] === 'dc' && $q['cadence'] === 'monthly') {
+            $rows = dc_rain_rows($q);
+        } else {
+            $db = (new DatabaseConnector())->getConnection();
+            $db->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+            $stmt = observation_rows($db, $q);
+            $rows = $summary ? database_summary_rows($stmt) : raw_observations($stmt);
+        }
+        if ($summary) $rows = summary_periods($q, $rows);
         $content = '';
         $latest = null;
         foreach ($rows as $i => $row) {

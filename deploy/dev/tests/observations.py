@@ -42,6 +42,19 @@ def check_observations(request, base, site, env):
     assert dc['age_seconds_at_generation'] > 86400
     assert dc['latest_in_range'] == '2014-02-03 23:59:55'
     dc_raw = dc
+    dc_rain = read('dc', 'Rain_mm', '2017-01-01', None, 365)
+    assert dc_rain['cadence'] == 'monthly' and len(dc_rain['data']) == 6
+    assert dc_rain['data'][1] == {'time':'2017-08-01', 'values':{'Rain_mm':'66.6'}}
+    assert dc_rain['station']['fields']['Rain_mm']['unit'] == 'mm'
+    assert dc_rain['age_seconds_at_generation'] is None
+    estimates = read('dc', 'Rain_mm', '2017-01-01', 'monthly', 365)['data']
+    assert estimates[1]['values']['Rain_mm']['sum'] is None
+    assert estimates[7]['values']['Rain_mm']['sum'] == 66.6
+    annual_dc = read('dc', 'Rain_mm', '2017-01-01', 'yearly', 365)['data'][0]
+    assert annual_dc['expected'] == 12 and annual_dc['samples'] == 6
+    assert annual_dc['values']['Rain_mm']['sum'] == 205.2 and not annual_dc['values']['Rain_mm']['complete']
+    read('dc', 'Rain_mm', '2017-01-01', 'daily', status=400)
+    read('dc', 'Rain_mm,Rain', '2017-01-01', None, status=400)
     dc = read('dc', 'Temperature,Rain', '2014-02-03', days=2)['data']
     assert [b['samples'] for b in dc] == [2, 1]
     assert 'sum' not in dc[0]['values']['Rain']
@@ -90,7 +103,7 @@ def check_observations(request, base, site, env):
         pass
     else:
         doc = json.loads((site / 'public/api/openapi.json').read_text())
-        for route, response in [('history', lcao), ('summary', annual), ('history', dc_raw), ('summary', sb), ('summary', rm), ('summary', e)]:
+        for route, response in [('history', lcao), ('summary', annual), ('history', dc_raw), ('history', dc_rain), ('summary', sb), ('summary', rm), ('summary', e)]:
             schema = doc['paths']['/' + route + '/']['get']['responses']['200']['content']['application/json']['schema']
             Draft202012Validator(dict(schema, components=doc['components'])).validate(response)
     assert read('sb', 'Rain_1_Tot', '2024-03-01', 'hourly')['data'][0]['values']['Rain_1_Tot']['sum'] is None

@@ -69,9 +69,9 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <div id="site-links">
     <a href="/">Home</a>
     <a href="/forecasts/">Forecasts</a>
+    <a href="/rainfall/">Rainfall</a>
     <a href="/graphs/">Graphs</a>
     <a href="/download/">Download</a>
-    <a href="http://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall" target="_blank" rel="noopener">Rainfall</a>
     <a href="/about/">About</a>
     <span>Location: 33&deg;55'42&quot; S, 18&deg;51'55&quot; E, Elevation: 119m</span>
 </div>
@@ -135,13 +135,21 @@ History accepts up to 366 days. Summaries support monthly (default) and yearly t
 A <code>provisional</code> total includes a month still open at the last successful check (<code>checked_at</code> in UTC).
 These are separate measurements from Sonbesie.</p>
 <pre><code>curl -fsS 'https://weather.sun.ac.za/api/history/?station=lcao&amp;fields=Rain_mm&amp;start=1793484000&amp;end=1796075999'</code></pre>
+<h3>DC rainfall totals</h3>
+<p>Request <code>station=dc</code> with <code>fields=Rain_mm</code> alone for
+<a href="/api/dc-rainfall.json">26 reconstructed monthly totals</a> from Noordwal-Oos.
+These are differences between cumulative readings near the start and end of each local month.
+The millimetre scale is inferred. Unreliable months and unconfirmed dry months are omitted.
+Coverage measures available monthly totals. History accepts 366 days and uses first-of-month dates.
+Summaries are monthly by default or yearly. The original <code>Rain</code>, <code>RainDay</code>
+and <code>RainHr</code> counters are unchanged and should never be summed.</p>
 <h3>Check the result before using it</h3>
 <ul>
 <li>Read <code>data[].values</code> for each requested field. Raw values are strings or null.
 Summaries include the first and last usable timestamps and <code>valid</code> counts.
 The summary skips nulls and rejects humidity outside 0–100 for RH, Humidity, outhum and inhum.
 Other suspect or placeholder readings may remain.</li>
-<li>Use <code>sum</code> for Sonbesie or R-M interval rain and LCAO monthly rain. A partial sum covers only
+<li>Use <code>sum</code> for Sonbesie or R-M interval rain and LCAO or reconstructed DC monthly rain. A partial sum covers only
 available readings. For fields marked “min mean max”, each valid sample carries equal weight.
 Fields marked “availability” provide counts and dates only. This avoids summing counters or
 averaging directions. Statistics are withheld for duplicate timestamps.</li>

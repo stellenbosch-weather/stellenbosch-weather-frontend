@@ -47,7 +47,7 @@ function analytics_dimensions($operation, $station, $input, $catalogue, $failed)
         $fields = $input['fields'] ?? [];
         if (is_string($fields)) $fields = explode(',', $fields, 7);
         if (in_array($operation, ['summary', 'get_weather_summary'], true)) {
-            $interval = $input['interval'] ?? ($station === 'lcao' ? 'monthly' : 'daily');
+            $interval = $input['interval'] ?? ($station === 'lcao' || ($station === 'dc' && $fields === ['Rain_mm']) ? 'monthly' : 'daily');
             if (in_array($interval, ['minute', 'hourly', 'daily', 'monthly', 'yearly'], true)) {
                 $params['aggregation'] = $interval;
             }

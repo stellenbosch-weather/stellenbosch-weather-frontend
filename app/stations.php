@@ -10,7 +10,7 @@ function station_statistics($id, $key) {
         'rm' => ['Temperature', 'Humidity'],
         'elsenburg' => ['AveT', 'Tx', 'Tn', 'U2'],
     ];
-    if (($id === 'lcao' && $key === 'Rain_mm') ||
+    if ((in_array($id, ['lcao', 'dc'], true) && $key === 'Rain_mm') ||
         ($id === 'sb' && $key === 'Rain_1_Tot') ||
         ($id === 'rm' && in_array($key, ['Rain_mm', 'Tips'], true))) {
         return 'sum';
@@ -124,7 +124,7 @@ function station_catalogue() {
             'instrument' => 'Orion Weather Science WS3036',
             'series' => [['2014-02-03', '2023-04-14', 'approximately one minute']],
             'archive' => 'dc',
-            'quality' => 'Low accuracy. Inadequate radiation shielding may bias temperature. Source timestamps use UTC. Units and rain counter resets need verification.',
+            'quality' => 'Low accuracy. Inadequate radiation shielding may bias temperature. Source timestamps use UTC. Rain_mm is an approximate monthly reconstruction from the cumulative Rain counter. Request it alone. Units are inferred. Missing or unreliable months are omitted. Raw counter fields are unchanged.',
             'fields' => [
                 'Humidity' => ['Humidity', null], 'CanadianHumidityIndex' => ['Humidity index', null],
                 'Temperature' => ['Air temperature', null], 'ApparentTemp' => ['Apparent temperature', null],
@@ -132,6 +132,7 @@ function station_catalogue() {
                 'Barometer' => ['Pressure', null], 'BarometerTrend' => ['Pressure trend', null],
                 'WindAvg' => ['Average wind speed', null], 'WindGust' => ['Wind gust', null],
                 'WindDir' => ['Wind direction', null], 'WindChill' => ['Wind chill', null],
+                'Rain_mm' => ['Monthly rainfall from the Rain counter, first day of month in SAST', 'mm'],
                 'Rain' => ['Rain counter', null], 'RainHr' => ['Hourly rain', null],
                 'RainDay' => ['Daily rain', null], 'SolarRad' => ['Solar radiation', null],
                 'UV' => ['Ultraviolet reading', null],

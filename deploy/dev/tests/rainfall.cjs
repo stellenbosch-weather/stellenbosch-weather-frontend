@@ -1,0 +1,25 @@
+const assert = require('node:assert/strict');
+const {stationRows,displayMonth} = require('../../../public/rainfall/rainfall.js');
+const archive = require('../../../public/rainfall/legacy.json');
+const lcao = stationRows(2026,'lcao',{
+    '2026-10':{value:37.6}, '2026-11':{value:5.6}, '2026-12':{value:3.1,provisional:true}
+},'2026-12');
+const sb = stationRows(2026,'sb',{
+    '2026-09':{value:99,complete:true}, '2026-10':{value:28,complete:false},
+    '2026-11':{value:0,complete:true}, '2026-12':{value:2.8,complete:false}
+},'2026-12');
+assert.equal(sb[8].value,null);
+const october = displayMonth({sb:sb[9],lcao:lcao[9]});
+assert.equal(october.value,37.6);
+assert.equal(october.source,'LCAO');
+assert.deepEqual(sb[9],{value:28,complete:false});
+assert.deepEqual(displayMonth({sb:sb[10],lcao:lcao[10]}),{value:0,source:'Sonbesie'});
+assert.equal(displayMonth({sb:sb[11],lcao:lcao[11]}).value,null);
+assert.equal(displayMonth({}).value,null);
+const elsenburg = stationRows(2011,'elsenburg',archive.elsenburg,'2026-12')[5];
+assert.deepEqual(displayMonth({elsenburg,lcao:{value:2,complete:false}}),{value:88.23,source:'Elsenburg'});
+assert.equal(displayMonth({elsenburg,lcao:lcao[9]}).value,37.6);
+assert.equal(displayMonth({elsenburg:{value:3,complete:false}}).value,null);
+assert.equal(stationRows(2013,'elsenburg',archive.elsenburg,'2026-12')[8].complete,false);
+assert.equal(stationRows(2024,'ee',{'2024-02':{value:2,coverage:41760}},'2026-12')[1].complete,true);
+console.log('Monthly station precedence and partial chart readings passed.');

@@ -85,7 +85,7 @@ def check_mcp(base, cache, request):
     assert call('get_current_weather', {})['reading'] == json.loads(request('current/', 200))
     for station, field, day in [('sb', 'AirTC_Avg', '2024-02-01'), ('mm', 'tempout', '2011-02-01'),
                                 ('ee', 'tempout', '2011-02-01'), ('mr', 'tempout', '2014-06-13'),
-                                ('dc', 'Temperature', '2014-02-03'), ('rm', 'Rain_mm', '2014-02-03'),
+                                ('dc', 'Temperature', '2014-02-03'), ('dc', 'Rain_mm', '2017-08-01'), ('rm', 'Rain_mm', '2014-02-03'),
                                 ('elsenburg', 'AveT', '2012-05-01'), ('lcao', 'Rain_mm', '2024-02-01')]:
         for name in ['get_weather_history', 'get_weather_summary']:
             args = dict(station_id=station, fields=[field], start=day, end=day)
@@ -96,6 +96,9 @@ def check_mcp(base, cache, request):
             link = urlsplit(output['source'])
             api = json.loads(request(link.path[len('/api/'):] + '?' + link.query, 200))
             assert output['data'] == api['data'] and output['station'] == api['station']
+    # Isolate validation requests from the station parity suite in the temporary site.
+    for counter in cache.glob("reads-*.count"):
+        counter.unlink()
     missing = dict(station_id='sb', fields=['Rain_1_Tot'], start='2024-09-01', end='2024-09-30', interval='monthly')
     rain = call('get_weather_summary', missing)['data'][0]['values']['Rain_1_Tot']
     assert rain['sum'] is None and rain['complete'] is False and rain['coverage_percent'] == 0

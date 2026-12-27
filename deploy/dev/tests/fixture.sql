@@ -50,3 +50,8 @@ FROM (
     SELECT seq, TIMESTAMPADD(MINUTE, seq, '2023-01-01 00:00:00') AS stamp
     FROM seq_0_to_525599
 ) AS samples;
+
+-- Midnight logger records close the preceding day. Daily totals survive a minute outage.
+ALTER TABLE SB_TMin ADD COLUMN Rain_1_Accumulated DOUBLE NULL;
+CREATE TABLE SB_TDaily (TimeStamp DATETIME PRIMARY KEY, Rain_1_Tot DOUBLE);
+INSERT INTO SB_TDaily SELECT TIMESTAMPADD(DAY,seq,'2026-11-01 00:00:00'),0.1 FROM seq_1_to_30;

@@ -7,9 +7,9 @@ PUBLIC = Path(__file__).resolve().parents[3] / 'public'
 MENU = [
     ('Home', '/'),
     ('Forecasts', '/forecasts/'),
+    ('Rainfall', '/rainfall/'),
     ('Graphs', '/graphs/'),
     ('Download', '/download/'),
-    ('Rainfall', 'http://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall'),
     ('About', '/about/'),
 ]
 

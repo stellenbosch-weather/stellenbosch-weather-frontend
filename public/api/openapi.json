@@ -109,7 +109,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "description": "Without station or fields, returns the original Sonbesie array (last 24 hours by default). Either option requires both inclusive Unix bounds and returns a RawSeries object. Maximum 7 days apart or 366 days for Elsenburg or LCAO. Local timestamps use Africa/Johannesburg. Split Elsenburg requests at 2012-05-01. LCAO Rain_mm uses first-of-month dates. Provisional totals may change.",
+        "description": "Without station or fields, returns the original Sonbesie array (last 24 hours by default). Either option requires both inclusive Unix bounds and returns a RawSeries object. Maximum 7 days apart or 366 days for Elsenburg, LCAO or DC Rain_mm. Local timestamps use Africa/Johannesburg. Split Elsenburg requests at 2012-05-01. LCAO and DC Rain_mm use first-of-month dates. Request reconstructed DC Rain_mm alone, up to 366 days. DC units are inferred. Provisional totals may change.",
         "parameters": [
           {
             "name": "start",
@@ -225,7 +225,7 @@
       "get": {
         "operationId": "getSummary",
         "summary": "Calendar summaries and per-field availability",
-        "description": "Inclusive Unix bounds in seconds. Local periods clipped to request. Maximum 366 days apart, under 60 days for hourly and under one day for minute. Split Elsenburg at 2012-05-01 and respect its daily or monthly resolution. Each field includes valid counts and first and last times. Null coverage means unknown. Statistics follow station metadata and are suppressed on duplicate timestamps. LCAO Rain_mm uses first-of-month dates. Provisional totals may change.",
+        "description": "Inclusive Unix bounds in seconds. Local periods clipped to request. Maximum 366 days apart, under 60 days for hourly and under one day for minute. Split Elsenburg at 2012-05-01 and respect its daily or monthly resolution. Each field includes valid counts and first and last times. Null coverage means unknown. Statistics follow station metadata and are suppressed on duplicate timestamps. LCAO and DC Rain_mm use first-of-month dates. Request reconstructed DC Rain_mm alone, up to 366 days. DC units are inferred. Provisional totals may change.",
         "parameters": [
           {
             "name": "start",
@@ -291,7 +291,7 @@
                 "monthly",
                 "yearly"
               ],
-              "description": "LCAO supports monthly (default) and yearly. Other stations default to daily."
+              "description": "LCAO and DC Rain_mm support monthly (default) and yearly. Other stations default to daily."
             },
             "required": false
           }
