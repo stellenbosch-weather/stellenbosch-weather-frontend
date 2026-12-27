@@ -55,10 +55,10 @@ function weather_tools() {
             'age_seconds' => ['type' => 'integer'], 'stale' => ['type' => 'boolean'],
             'reading' => ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'number', 'null']]],
             'daily_units' => ['type' => 'object', 'additionalProperties' => $text]]));
-    $add('get_weather_history', 'Read up to 240 records in SAST. Use short windows (e.g. one hour for minute stations). Max 7 days, or 366 for Elsenburg. Use summaries for larger results.',
+    $add('get_weather_history', 'Read up to 240 records in SAST. Use short windows (e.g. one hour for minute stations). Max 7 days, or 366 for Elsenburg or LCAO. Use summaries for larger results.',
         mcp_object($query, $required), $schemas['RawSeries']);
     $query['interval'] = $schemas['SummarySeries']['properties']['interval'];
-    $add('get_weather_summary', 'Up to 120 calendar periods within 366 days. Report valid counts and coverage. Null is unknown, never zero. Only sb Rain_1_Tot and rm Rain_mm or Tips support totals. Split Elsenburg at 2012-05-01.',
+    $add('get_weather_summary', 'Up to 120 calendar periods within 366 days. Report valid counts and coverage. Null is unknown, never zero. Sum sb Rain_1_Tot, rm Rain_mm or Tips, and lcao Rain_mm. LCAO dates label month starts. Use monthly or yearly. Split Elsenburg at 2012-05-01.',
         mcp_object($query, $required), $schemas['SummarySeries']);
     return $tools;
 }
@@ -153,7 +153,7 @@ function mcp_weather_result($name, $args) {
     $summary = $name === 'get_weather_summary';
     $input = ['station' => $station['id'], 'fields' => implode(',', $args['fields']),
         'start' => mcp_bound($args['start'], false), 'end' => mcp_bound($args['end'], true)];
-    if ($summary) $input['interval'] = $args['interval'] ?? 'daily';
+    if ($summary && isset($args['interval'])) $input['interval'] = $args['interval'];
     $query = observation_request($input, $summary);
     $json = observation_json($query, $summary ? 120 : 240, 49152);
     $result = json_decode($json, true, 32, JSON_THROW_ON_ERROR);

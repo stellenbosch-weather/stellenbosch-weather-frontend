@@ -78,7 +78,7 @@ def check_mcp(base, cache, request):
         Draft202012Validator(tools[name]['outputSchema']).validate(output)
         return output
 
-    assert len(call('list_stations', {})['stations']) == 7
+    assert len(call('list_stations', {})['stations']) == 8
     assert call('list_stations', {'year': 2009, 'measurement': 'tempout'})['stations'][0]['id'] == 'mm'
     assert 'uncertain' in call('get_station_information', {'station_id': 'rm'})['station']['quality']
     assert call('list_measurements', {'station_id': 'sb'})['fields']['Rain_1_Tot']['unit'] == 'mm'
@@ -86,7 +86,7 @@ def check_mcp(base, cache, request):
     for station, field, day in [('sb', 'AirTC_Avg', '2024-02-01'), ('mm', 'tempout', '2011-02-01'),
                                 ('ee', 'tempout', '2011-02-01'), ('mr', 'tempout', '2014-06-13'),
                                 ('dc', 'Temperature', '2014-02-03'), ('rm', 'Rain_mm', '2014-02-03'),
-                                ('elsenburg', 'AveT', '2012-05-01')]:
+                                ('elsenburg', 'AveT', '2012-05-01'), ('lcao', 'Rain_mm', '2024-02-01')]:
         for name in ['get_weather_history', 'get_weather_summary']:
             args = dict(station_id=station, fields=[field], start=day, end=day)
             if station == 'sb' and name == 'get_weather_history':
@@ -110,7 +110,7 @@ def check_mcp(base, cache, request):
     assert post('tools/call', {'name': 'get_weather_analysis'})['error']['code'] == -32602
     metrics = ''.join(p.read_text() for p in cache.glob('mcp-metrics-*'))
     assert 'get_weather_history' in metrics and 'test-1' not in metrics and '127.0.0.1' not in metrics
-    print('Stateless MCP transport and seven-station API parity passed.')
+    print('Stateless MCP transport and eight-station API parity passed.')
     if os.getenv('MCP_CLIENT_PYTHON'):
         # A fresh test client must have its own budget in this temporary site.
         for counter in cache.glob('reads-*.count'):

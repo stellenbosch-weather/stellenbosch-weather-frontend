@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory() as folder:
                     break
             except OSError:
                 time.sleep(.05)
-        assert len(json.loads(request('stations/', 200))) == 7
+        assert len(json.loads(request('stations/', 200))) == 8
         request('stations/', 405, b'{}')
         assert json.loads(request('current/', 500)) == {'error': 'Unable to complete request.'}
         assert 'RuntimeException' in (site / 'var/log/php_errors.log').read_text()

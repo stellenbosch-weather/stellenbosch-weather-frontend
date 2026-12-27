@@ -3,7 +3,7 @@
   "info": {
     "title": "Stellenbosch Weather data API",
     "version": "1.0.0",
-    "description": "History and summaries for seven stations, Sonbesie current conditions, archives and external forecasts. Raw readings are strings or null."
+    "description": "History and summaries for eight stations, Sonbesie current conditions, archives and external forecasts. Raw readings are strings or null."
   },
   "servers": [
     {
@@ -17,7 +17,7 @@
     "/stations/": {
       "get": {
         "operationId": "getStations",
-        "summary": "Discover all seven stations, their coverage, fields and access options",
+        "summary": "Discover all eight stations, their coverage, fields and access options",
         "responses": {
           "200": {
             "description": "Success",
@@ -109,7 +109,7 @@
             "$ref": "#/components/responses/Error"
           }
         },
-        "description": "Without station or fields, returns the original Sonbesie array (last 24 hours by default). Either option requires both inclusive Unix bounds and returns a RawSeries object. Maximum 7 days apart or 366 days for Elsenburg. Local timestamps use Africa/Johannesburg. Split Elsenburg requests at 2012-05-01.",
+        "description": "Without station or fields, returns the original Sonbesie array (last 24 hours by default). Either option requires both inclusive Unix bounds and returns a RawSeries object. Maximum 7 days apart or 366 days for Elsenburg or LCAO. Local timestamps use Africa/Johannesburg. Split Elsenburg requests at 2012-05-01. LCAO Rain_mm uses first-of-month dates. Provisional totals may change.",
         "parameters": [
           {
             "name": "start",
@@ -145,7 +145,8 @@
                 "mr",
                 "dc",
                 "rm",
-                "elsenburg"
+                "elsenburg",
+                "lcao"
               ],
               "default": "sb"
             },
@@ -224,7 +225,7 @@
       "get": {
         "operationId": "getSummary",
         "summary": "Calendar summaries and per-field availability",
-        "description": "Inclusive Unix bounds in seconds. Local periods clipped to request. Maximum 366 days apart, under 60 days for hourly and under one day for minute. Split Elsenburg at 2012-05-01 and respect its daily or monthly resolution. Each field includes valid counts and first and last times. Null coverage means unknown. Statistics follow station metadata and are suppressed on duplicate timestamps.",
+        "description": "Inclusive Unix bounds in seconds. Local periods clipped to request. Maximum 366 days apart, under 60 days for hourly and under one day for minute. Split Elsenburg at 2012-05-01 and respect its daily or monthly resolution. Each field includes valid counts and first and last times. Null coverage means unknown. Statistics follow station metadata and are suppressed on duplicate timestamps. LCAO Rain_mm uses first-of-month dates. Provisional totals may change.",
         "parameters": [
           {
             "name": "start",
@@ -262,7 +263,8 @@
                 "mr",
                 "dc",
                 "rm",
-                "elsenburg"
+                "elsenburg",
+                "lcao"
               ],
               "default": "sb"
             },
@@ -289,7 +291,7 @@
                 "monthly",
                 "yearly"
               ],
-              "default": "daily"
+              "description": "LCAO supports monthly (default) and yearly. Other stations default to daily."
             },
             "required": false
           }
@@ -338,7 +340,8 @@
               "mr",
               "dc",
               "rm",
-              "elsenburg"
+              "elsenburg",
+              "lcao"
             ]
           },
           "name": {
@@ -360,7 +363,10 @@
             ]
           },
           "license": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uri"
           },
           "access": {
@@ -396,7 +402,10 @@
                   "type": "string"
                 },
                 "license": {
-                  "type": "string",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "format": "uri"
                 }
               }
@@ -442,6 +451,11 @@
               "dc"
             ],
             "type": "string"
+          },
+          "source_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Original external station data and attribution link."
           }
         }
       },
@@ -862,6 +876,15 @@
                       "null"
                     ]
                   }
+                },
+                "provisional": {
+                  "type": "boolean",
+                  "description": "LCAO total includes a month still open at the last successful check."
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Time of the last successful check of the LCAO table, in UTC."
                 }
               },
               "required": [
@@ -1030,6 +1053,15 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/FieldStatistics"
                   }
+                },
+                "provisional": {
+                  "type": "boolean",
+                  "description": "LCAO total includes a month still open at the last successful check."
+                },
+                "checked_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Time of the last successful check of the LCAO table, in UTC."
                 }
               },
               "required": [

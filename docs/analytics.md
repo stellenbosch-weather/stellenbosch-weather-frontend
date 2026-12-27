@@ -18,7 +18,7 @@ the current page. Reset filters to recover the full view.
   Clear the source filter for MCP. Read the success slice of Server outcomes
   with the status filter cleared. Discovery and protocol errors contribute
   to overall MCP outcomes. Use the operation table to identify specific tools.
-- The station chart includes sb, mm, ee, mr, dc, rm and elsenburg. The
+- The station chart includes sb, mm, ee, mr, dc, rm, elsenburg and lcao. The
   station control lists values present in GA4 for the selection. A missing
   station does not establish zero use. General page views and setup events
   carry no station ID and disappear when a specific station is selected.

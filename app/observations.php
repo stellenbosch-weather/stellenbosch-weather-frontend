@@ -11,6 +11,7 @@ const OBSERVATION_SOURCES = [
     'mr' => ['Weather_mmroof', 'timestamp', 'tempout,outhum,rain'],
     'dc' => ['Weather_decingel', 'DateTime', 'Temperature,Humidity,Rain'],
     'rm' => ['Weather_rainmeter', 'Datetime', 'Temperature,Humidity,Rain_mm'],
+    'lcao' => ['LCAO_Monthly', 'MonthStart', 'Rain_mm'],
     'elsenburg' => ['Elsenburg', 'Date', 'AveT,Tx,Tn,Rain'],
 ];
 const PERIODS = [
@@ -35,9 +36,9 @@ function observation_request($input, $summary) {
         array_diff($fields, array_keys($station['fields']))) {
         throw new InvalidArgumentException('Select up to six distinct field names from this station.');
     }
-    $interval = $summary ? ($input['interval'] ?? 'daily') : 'raw';
+    $interval = $summary ? ($input['interval'] ?? ($id === 'lcao' ? 'monthly' : 'daily')) : 'raw';
     if ($summary && !isset(PERIODS[$interval])) throw new InvalidArgumentException('Unknown interval.');
-    $days = $summary || $id === 'elsenburg' ? 366 : HISTORY_DAYS;
+    $days = $summary || in_array($id, ['elsenburg', 'lcao'], true) ? 366 : HISTORY_DAYS;
     list($from, $to) = reading_range($input, $days);
     $start = $from->getTimestamp();
     $end = $to->getTimestamp();
@@ -48,10 +49,10 @@ function observation_request($input, $summary) {
             throw new InvalidArgumentException('Split monthly and daily records at 2012-05-01 SAST.');
         }
         $cadence = $start < $change ? 'monthly' : 'daily';
-        if ($summary && (in_array($interval, ['minute', 'hourly'], true) ||
-            ($interval === 'daily' && $cadence === 'monthly'))) {
-            throw new InvalidArgumentException('Interval is finer than the source records.');
-        }
+    }
+    if ($summary && (($cadence === 'monthly' && !in_array($interval, ['monthly', 'yearly'], true)) ||
+        ($cadence === 'daily' && in_array($interval, ['minute', 'hourly'], true)))) {
+        throw new InvalidArgumentException('Interval is finer than the source records.');
     }
     if ($summary && (($interval === 'minute' && $end - $start >= 86400) ||
         ($interval === 'hourly' && $end - $start >= 60 * 86400))) {
@@ -70,14 +71,23 @@ function observation_rows($db, $q) {
     $local = $offset ? "DATE_ADD($stamp, INTERVAL 2 HOUR)" : $stamp;
     $bounds = [date('Y-m-d H:i:s', $q['start'] - $offset), date('Y-m-d H:i:s', $q['end'] - $offset)];
     $filter = "FROM `$table` WHERE $stamp BETWEEN ? AND ?";
+    $lcao = $q['id'] === 'lcao';
+    if ($lcao) {
+        $filter .= ' AND Active=1';
+        // A failed refresh across month-end must leave the last partial total provisional.
+        $checked = "DATE_FORMAT(CheckedUTC, '%Y-%m-%dT%H:%i:%sZ')";
+        $provisional = 'DATE_ADD(CheckedUTC, INTERVAL 2 HOUR) < DATE_ADD(MonthStart, INTERVAL 1 MONTH)';
+    }
     if ($q['interval'] === 'raw') {
         $columns = '`' . implode('`,`', array_keys($fields)) . '`';
-        $order = in_array($q['id'], ['sb', 'elsenburg'], true) ? $stamp : "$stamp, ID";
+        if ($lcao) $columns .= ", ($provisional) AS provisional, $checked AS checked_at";
+        $order = in_array($q['id'], ['sb', 'elsenburg', 'lcao'], true) ? $stamp : "$stamp, ID";
         $sql = "SELECT $local AS observed, $columns $filter ORDER BY $order LIMIT 11001";
     } else {
         $format = PERIODS[$q['interval']][1];
         $select = ["DATE_FORMAT($local, '$format') AS bucket", 'COUNT(*) AS samples',
             "COUNT(DISTINCT $stamp) AS unique_times"];
+        if ($lcao) $select[] = "MAX($provisional) AS provisional, MIN($checked) AS checked_at";
         if ($q['cadence'] === 'variable') {
             $select[] = 'MIN(arcint) AS shortest, MAX(arcint) AS longest, COUNT(arcint) AS intervals';
         }
@@ -108,12 +118,14 @@ function observation_rows($db, $q) {
 function expected_samples($q, $row, $start, $end) {
     switch ($q['cadence']) {
         case 'monthly':
-            $day = strtotime(date('Y-m-t', $start));
-            if ($day < $start) $day = strtotime('last day of next month', $day);
+            $first = $q['id'] === 'lcao';
+            $advance = $first ? '+1 month' : 'last day of next month';
+            $day = strtotime(date($first ? 'Y-m-01' : 'Y-m-t', $start));
+            if ($day < $start) $day = strtotime($advance, $day);
             $count = 0;
             while ($day <= $end) {
                 ++$count;
-                $day = strtotime('last day of next month', $day);
+                $day = strtotime($advance, $day);
             }
             return $count;
         case 'daily':
@@ -163,14 +175,20 @@ function summary_periods($q, $stmt) {
                 'coverage_percent' => $known ? round(100 * $valid / $expected, 4) : null,
                 'complete' => $known ? $valid === $expected : ($duplicates || !$valid || $valid < $samples ? false : null),
             ];
+            if (!empty($data['provisional'])) $item['complete'] = false;
             $ops = ['sum' => ['sum'], 'min_mean_max' => ['min','mean','max'], 'availability' => []];
             foreach ($ops[$field['statistics']] as $op) {
                 $item[$op] = $valid && !$duplicates ? round((float)$data[$op . '_' . $key], 8) : null;
             }
             $values[$key] = $item;
         }
-        yield ['start' => date('c', $start), 'end' => date('c', $end), 'samples' => $samples,
+        $period = ['start' => date('c', $start), 'end' => date('c', $end), 'samples' => $samples,
             'duplicates' => $duplicates, 'expected' => $expected, 'values' => $values];
+        if (isset($data['provisional'])) {
+            $period['provisional'] = (bool)$data['provisional'];
+            $period['checked_at'] = $data['checked_at'];
+        }
+        yield $period;
         $cursor = $next;
     }
 }
@@ -178,8 +196,13 @@ function summary_periods($q, $stmt) {
 function raw_observations($stmt) {
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $timestamp = $row['observed'];
-        unset($row['observed']);
-        yield ['time' => $timestamp, 'values' => $row];
+        $record = ['time' => $timestamp];
+        if (isset($row['provisional'])) {
+            $record['provisional'] = (bool)$row['provisional'];
+            $record['checked_at'] = $row['checked_at'];
+        }
+        unset($row['observed'], $row['provisional'], $row['checked_at']);
+        yield $record + ['values' => $row];
     }
 }
 
@@ -272,7 +295,7 @@ function observation_json($q, $maxRows = 11000, $maxBytes = 4194304) {
         'start' => date('c', $q['start']), 'end' => date('c', $q['end']),
         'cadence' => $q['cadence'], 'interval' => $q['interval'], 'generated_at' => date('c'),
         'latest_in_range' => $latest,
-        'age_seconds_at_generation' => $latest === null || $q['id'] === 'elsenburg' ? null : time() - strtotime($latest)];
+        'age_seconds_at_generation' => $latest === null || $q['station']['source_timezone'] === null ? null : time() - strtotime($latest)];
     $body = substr(json_encode($metadata, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), 0, -1)
         . ',"data":[' . $content . ']}';
     if (strlen($body) > $maxBytes) {

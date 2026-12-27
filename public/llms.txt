@@ -1,6 +1,6 @@
 # Stellenbosch Weather
 
-> Seven weather stations in the Western Cape, South Africa. All seven stations serve JSON history and summaries. Only Sonbesie serves current conditions. Check station access, dates, units and quality notes before analysis.
+> Eight weather stations in the Western Cape, South Africa. All eight stations serve JSON history and summaries. Only Sonbesie serves current conditions. Check station access, dates, units and quality notes before analysis.
 
 ## Data
 - [API guide and measurement dictionary](https://weather.sun.ac.za/api/)

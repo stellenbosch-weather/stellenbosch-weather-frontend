@@ -62,11 +62,11 @@ def verify(site):
     assert len({p['operation'] for p in tools}) == 6
     for channel in (api, tools):
         assert {p.get('station_id') for p in channel if p['request_status'] == 'success'} >= {
-            'sb', 'mm', 'mr', 'dc', 'ee', 'rm', 'elsenburg'}
+            'sb', 'mm', 'mr', 'dc', 'ee', 'rm', 'elsenburg', 'lcao'}
         assert any(p.get('aggregation') and p.get('measurement') and p.get('history_range') for p in channel)
     expected = ['initialize', 'server/discover', 'tools/list']
     if os.getenv('MCP_CLIENT_PYTHON'):
         expected.extend(['initialize', 'tools/list'])
     assert [p['operation'] for p in group('weather_mcp_discovery')] == expected
     assert group('weather_mcp_error')
-    print('GA4 queue, filtering, API and MCP events verified for all seven stations.')
+    print('GA4 queue, filtering, API and MCP events verified for all eight stations.')

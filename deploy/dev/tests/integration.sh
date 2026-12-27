@@ -10,6 +10,8 @@ for attempt in {1..60}; do
     sleep 1
 done
 docker exec -i "$db" mariadb -uweather_dev -plocal-weather-only weather_dev < deploy/dev/tests/fixture.sql
+docker exec -i "$db" mariadb -uweather_dev -plocal-weather-only weather_dev < migrations/20261227_lcao_monthly.sql
+python3 deploy/dev/tests/lcao_import.py
 export WEATHER_STATION_FIXTURES=1
 python3 deploy/dev/tests/api-local.py
 if [[ "${WEATHER_TEST_PHP73:-}" == 1 ]]; then

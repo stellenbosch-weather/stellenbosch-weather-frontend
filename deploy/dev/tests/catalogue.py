@@ -12,13 +12,13 @@ page = subprocess.check_output(['php', 'public/api/index.php'], text=True)
 graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page).group(1))
 assert graph['@context'] == 'https://schema.org'
 datasets = graph['@graph']
-assert len(datasets) == len({d['@id'] for d in datasets}) == 8
+assert len(datasets) == len({d['@id'] for d in datasets}) == 9
 
 source = """require 'app/stations.php'; require 'app/validation.php';
 echo json_encode([station_catalogue(),array_keys(ARCHIVES)]);"""
 catalogue, archives = json.loads(subprocess.check_output(['php', '-r', source]))
 stations = {s['id']: s for s in catalogue}
-assert len(catalogue) == 7 and set(stations) == {'sb', 'mm', 'ee', 'dc', 'mr', 'rm', 'elsenburg'}
+assert len(catalogue) == 8 and set(stations) == {'sb', 'mm', 'ee', 'dc', 'mr', 'rm', 'elsenburg', 'lcao'}
 assert set(stations) == set(schemas['Station']['properties']['id']['enum'])
 assert set(archives) == {s['archive'] for s in catalogue if 'archive' in s}
 assert set(archives) == set(schemas['Station']['properties']['archive']['enum'])
@@ -30,12 +30,17 @@ assert all({'/api/history/', '/api/summary/'} <= set(s['access']) for s in catal
 for station in catalogue:
     key = station['id']
     assert f'id="{key}"' in page
-    assert set(station) == set(schemas['Station']['required']) | ({'archive'} if '/download/' in station['access'] else set())
+    assert set(station) == ({'source_url'} if key == 'lcao' else set()) | set(schemas['Station']['required']) | ({'archive'} if '/download/' in station['access'] else set())
     series = [d for d in datasets if d['url'].endswith('#' + key)]
     assert len(series) == len(station['series'])
     for dataset, period in zip(series, station['series']):
         assert dataset['@type'] == 'Dataset'
-        assert dataset['license'] == period['license'] == 'https://weather.sun.ac.za/docs/ODC_PDDL.pdf'
+        if key == 'lcao':
+            assert station['license'] is period['license'] is None and 'license' not in dataset
+            assert dataset['isBasedOn'] == station['source_url']
+            assert dataset['creator']['name'] == station['name']
+        else:
+            assert dataset['license'] == period['license'] == 'https://weather.sun.ac.za/docs/ODC_PDDL.pdf'
         assert dataset['temporalCoverage'] == period['start'] + '/' + (period['end'] or '..')
         assert station['quality'] in dataset['description']
         assert len(dataset.get('distribution', [])) == len(station['access'])

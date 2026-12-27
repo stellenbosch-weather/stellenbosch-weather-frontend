@@ -30,6 +30,11 @@ foreach ($stations as $s) {
             'temporalCoverage' => $period['start'] . '/' . ($period['end'] ?? '..'),
             'variableMeasured' => array_column($s['fields'], 'description'),
         ];
+        if (isset($s['source_url'])) {
+            unset($dataset['license']);
+            $dataset['creator'] = ['@type' => 'Organization', 'name' => $s['name']];
+            $dataset['isBasedOn'] = $s['source_url'];
+        }
         foreach ($s['access'] as $path) {
             $dataset['distribution'][] = $path === '/download/'
                 ? ['@type' => 'DataDownload', 'url' => $base . $path, 'encodingFormat' => 'application/zip',
@@ -50,7 +55,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/analytics.js"></script>
 <title>Weather data and API · Stellenbosch Weather</title>
-<meta name="description" content="Explore seven weather stations in and around Stellenbosch. Read Sonbesie observations, find historical archives and check sensor units and coverage.">
+<meta name="description" content="Explore eight weather stations in and around Stellenbosch. Read Sonbesie observations, find historical archives and check sensor units and coverage.">
 <link rel="canonical" href="https://weather.sun.ac.za/api/">
 <link rel="stylesheet" href="/site.css">
 <link rel="stylesheet" href="/api/guide.css?v=20261227d">
@@ -73,7 +78,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 </nav>
 <main>
 <h1>Weather data and API</h1>
-<p>Explore seven stations in and around Stellenbosch, South Africa.</p>
+<p>Explore eight stations in and around Stellenbosch, South Africa.</p>
 <nav aria-label="On this page"><a href="#observations">Read observations</a><a href="#analysis">Summaries</a><a href="#stations">Stations and fields</a>
 <a href="#mcp">Connect an AI assistant</a><a href="#exports">Bulk downloads</a><a href="/api/openapi.json">OpenAPI JSON</a></nav>
 <section id="observations">
@@ -81,7 +86,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <p>Use HTTPS GET without an API key. <a href="/api/current/">Current conditions</a> returns
 the latest minute recorded on the Civil Engineering roof. Check <code>TimeStamp</code> for freshness.
 If the current route returns <code>false</code>, the table has no records.
-Only Sonbesie offers current conditions. All seven stations offer history and summaries.</p>
+Only Sonbesie offers current conditions. All eight stations offer history and summaries.</p>
 <pre><code>curl -fsS https://weather.sun.ac.za/api/current/</code></pre>
 <p>In the history example below, <code>"TimeStamp":"2026-10-14 14:00:00"</code> and <code>"AirTC_Avg":"19.33"</code>
 mean a one-minute average air temperature of 19.33 °C at 14:00 South African Standard Time
@@ -106,7 +111,7 @@ Read <code>properties.timeseries</code> for predicted values, <code>properties.m
 for units and <code>data_source</code> for cache status. Times ending in Z use UTC.</p>
 </section>
 <section id="analysis">
-<h2>History and summaries for all seven stations</h2>
+<h2>History and summaries for all eight stations</h2>
 <p>For comparisons and derived metrics, retrieve each period separately and calculate results locally. Check coverage and units first.</p>
 <p>Choose a <a href="#stations">station ID and fields</a>. Adding <code>station</code> or
 <code>fields</code> to history switches from the original array to an object containing
@@ -122,13 +127,21 @@ The first and last periods are clipped to your request. All observation times us
 including converted Noordwal-Oos readings. Elsenburg uses calendar dates at local midnight.
 Select its monthly records by month-end date and split requests at 1 May 2012.
 Elsenburg history allows 366 days. Its summaries cannot be finer than the source.</p>
+<h3>La Colline Observatory rainfall</h3>
+<p>Use <code>station=lcao</code> and <code>fields=Rain_mm</code> for
+<a href="https://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall">La Colline Observatory (LCAO)</a>
+monthly totals in mm. We check the full table daily. Select months by their first day at midnight SAST.
+History accepts up to 366 days. Summaries support monthly (default) and yearly totals.
+A <code>provisional</code> total includes a month still open at the last successful check (<code>checked_at</code> in UTC).
+These are separate measurements from Sonbesie.</p>
+<pre><code>curl -fsS 'https://weather.sun.ac.za/api/history/?station=lcao&amp;fields=Rain_mm&amp;start=1793484000&amp;end=1796075999'</code></pre>
 <h3>Check the result before using it</h3>
 <ul>
 <li>Read <code>data[].values</code> for each requested field. Raw values are strings or null.
 Summaries include the first and last usable timestamps and <code>valid</code> counts.
 The summary skips nulls and rejects humidity outside 0–100 for RH, Humidity, outhum and inhum.
 Other suspect or placeholder readings may remain.</li>
-<li>Use <code>sum</code> for recorded Sonbesie or R-M interval rain. A partial sum covers only
+<li>Use <code>sum</code> for Sonbesie or R-M interval rain and LCAO monthly rain. A partial sum covers only
 available readings. For fields marked “min mean max”, each valid sample carries equal weight.
 Fields marked “availability” provide counts and dates only. This avoids summing counters or
 averaging directions. Statistics are withheld for duplicate timestamps.</li>
@@ -147,7 +160,7 @@ timeout. Respect <code>Retry-After</code> on 429 or 503.</p>
 </section>
 <section id="stations">
 <h2>Stations and fields</h2>
-<p><a href="/api/stations/">GET /api/stations/</a> lists all seven stations. Expand a station for field names,
+<p><a href="/api/stations/">GET /api/stations/</a> lists all eight stations. Expand a station for field names,
 units and quality notes. Dates mark recorded coverage and may include gaps. Davis recording intervals vary. Check each record’s arcint field.
 A dash means the unit
 is unverified or inapplicable. A listed field may be missing for some or all observations.</p>
@@ -157,6 +170,9 @@ is unverified or inapplicable. A listed field may be missing for some or all obs
 <span><?= substr($s['series'][0]['start'], 0, 4) ?>–<?= substr(end($s['series'])['end'] ?? '', 0, 4) ?: 'present' ?>
  · <?= $s['id'] === 'sb' ? 'Live and historical' : 'Historical' ?></span></summary>
 <div>
+<?php if (isset($s['source_url'])): ?>
+<p>Source <a href="<?= escape($s['source_url']) ?>"><?= escape($s['name']) ?></a></p>
+<?php endif ?>
 <p><?= escape($s['location']) ?> · <?= escape($s['instrument']) ?></p>
 <?php foreach ($s['series'] as $period): ?>
 <p><?= escape($period['start']) ?> to <?= escape($period['end'] ?? 'present') ?> · <?= escape($period['cadence']) ?>
@@ -191,14 +207,14 @@ use the URL below including the final slash and select no authentication.</p>
 <p>Connect from a desktop or server client. Opening the URL in a browser sends a GET
 request and returns 405. The server accepts read-only MCP requests by POST.</p>
 <h3>Try a question</h3>
-<p class="note">How much rain did Sonbesie record in September 2026? Include the number of valid
+<p class="note">How much rain did Sonbesie record in November 2026? Include the number of valid
 minutes, any gaps and a link to the readings.</p>
 <p>The assistant can call <code>get_weather_summary</code> with these arguments.</p>
 <pre><code>{
   "station_id": "sb",
   "fields": ["Rain_1_Tot"],
-  "start": "2026-09-01",
-  "end": "2026-09-30",
+  "start": "2026-11-01",
+  "end": "2026-11-30",
   "interval": "monthly"
 }</code></pre>
 <p>Dates include the whole local day. For shorter windows use timestamps such as
@@ -208,7 +224,7 @@ minutes, any gaps and a link to the readings.</p>
 <code>get_station_information</code> for site conditions and <code>list_measurements</code>
 for field names and units.</li>
 <li>Use <code>get_current_weather</code> for Sonbesie. Check the reading time and stale flag.</li>
-<li>For any of the seven stations use <code>get_weather_history</code> for up to 240 records
+<li>For any of the eight stations use <code>get_weather_history</code> for up to 240 records
 or <code>get_weather_summary</code> for up to 120 periods. Select one to six fields.
 For large results, shorten the range or group by a longer interval.</li>
 </ul>
@@ -218,9 +234,9 @@ Use the <a href="/download/">download page</a> for bulk exports.</p>
 </section>
 <section id="exports">
 <h2>Bulk downloads and terms</h2>
-<p>Stellenbosch University publishes these station datasets under
+<p>Stellenbosch University publishes its seven station datasets under
 <a href="/docs/ODC_PDDL.pdf">Open Data Commons PDDL v1.0 (PDF)</a>. Attribution is appreciated.
-The external forecast is separate. Check quality and completeness before using the data.</p>
+LCAO rainfall and the external forecast are separate. Check reuse terms with their providers. Check quality and completeness before using the data.</p>
 <p>Use the <a href="/download/">download form</a> for a Sonbesie CSV in a ZIP or a fixed station archive.
 The form requires an email address and agreement to the terms. The server logs the email, IP address and request.</p>
 <p>After agreeing, POST up to 4096 bytes of <code>application/json</code> to <code>/api/download/</code>.

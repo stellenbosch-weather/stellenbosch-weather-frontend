@@ -59,6 +59,20 @@ def check_observations(request, base, site, env):
     missing = read('elsenburg', 'AveT', '2013-09-01', 'monthly', 30)['data'][0]
     assert missing['expected'] == 30 and missing['values']['AveT']['mean'] is None
     assert missing['values']['AveT']['coverage_percent'] == 0
+    read('lcao', 'Rain_mm', '2024-02-01', 'daily', status=400)
+    lcao = read('lcao', 'Rain_mm', '2024-01-01', None, 91)
+    assert lcao['age_seconds_at_generation'] is None and lcao['station']['license'] is None
+    assert [r['values']['Rain_mm'] for r in lcao['data']] == ['1.0', '12.3', '0.0']
+    assert [r['provisional'] for r in lcao['data']] == [False, False, True]
+    months = read('lcao', 'Rain_mm', '2024-02-01', 'monthly', 90)['data']
+    assert months[0]['values']['Rain_mm']['complete'] and months[0]['samples'] == 1
+    assert months[1]['provisional'] and not months[1]['values']['Rain_mm']['complete']
+    assert months[2]['values']['Rain_mm']['sum'] is None
+    annual = read('lcao', 'Rain_mm', '2024-01-01', 'yearly', 366)
+    period = annual['data'][0]
+    assert period['checked_at'] == lcao['data'][0]['checked_at'] == '2024-03-02T09:00:00Z'
+    assert period['expected'] == 12 and period['samples'] == 3 and period['provisional']
+    assert period['values']['Rain_mm']['sum'] == 13.3
     sb = read('sb', 'Rain_1_Tot', '2024-02-01', 'monthly', 29)
     rain = sb['data'][0]['values']['Rain_1_Tot']
     assert rain['sum'] == sum(.25 for i in range(29*1440) if i % 10 == 0)
@@ -76,7 +90,7 @@ def check_observations(request, base, site, env):
         pass
     else:
         doc = json.loads((site / 'public/api/openapi.json').read_text())
-        for route, response in [('history', dc_raw), ('summary', sb), ('summary', rm), ('summary', e)]:
+        for route, response in [('history', lcao), ('summary', annual), ('history', dc_raw), ('summary', sb), ('summary', rm), ('summary', e)]:
             schema = doc['paths']['/' + route + '/']['get']['responses']['200']['content']['application/json']['schema']
             Draft202012Validator(dict(schema, components=doc['components'])).validate(response)
     assert read('sb', 'Rain_1_Tot', '2024-03-01', 'hourly')['data'][0]['values']['Rain_1_Tot']['sum'] is None

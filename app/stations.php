@@ -10,7 +10,8 @@ function station_statistics($id, $key) {
         'rm' => ['Temperature', 'Humidity'],
         'elsenburg' => ['AveT', 'Tx', 'Tn', 'U2'],
     ];
-    if (($id === 'sb' && $key === 'Rain_1_Tot') ||
+    if (($id === 'lcao' && $key === 'Rain_mm') ||
+        ($id === 'sb' && $key === 'Rain_1_Tot') ||
         ($id === 'rm' && in_array($key, ['Rain_mm', 'Tips'], true))) {
         return 'sum';
     }
@@ -68,7 +69,7 @@ function station_catalogue() {
             'instrument' => 'Campbell Scientific CR1000',
             'series' => [['2010-05-24', null, 'minute']],
             'archive' => 'sb20102020',
-            'quality' => 'Sun and shadow sensors changed from CMP6 to CMP11 on 6 February 2012. Older records lack rainfall. Verify the scale of tracker and shadow channels before comparing irradiance.',
+            'quality' => 'Sun and shadow sensors changed from CMP6 to CMP11 on 6 February 2012. Rainfall is reliable from the first recorded rain measurements in October 2026. Earlier records lack rainfall. Verify the scale of tracker and shadow channels before comparing irradiance.',
             'fields' => [
                 'Date' => ['Local sample date', 'YYYY-MM-DD'],
                 'Time' => ['Local sample time', 'HH:MM:SS'],
@@ -150,6 +151,14 @@ function station_catalogue() {
                 'Humidity' => ['Humidity', null],
             ],
         ],
+        'lcao' => [
+            'name' => 'La Colline Observatory (LCAO)', 'location' => 'La Colline, Stellenbosch',
+            'instrument' => 'Manual rain gauge',
+            'source_url' => 'https://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall',
+            'series' => [['2004-08-01', null, 'monthly']],
+            'quality' => 'Monthly rainfall supplied by La Colline Observatory. Dates label the first day of each month. Open months are provisional. January to July 2004 lack confirmed coverage. Credit LCAO and check reuse terms with the observatory.',
+            'fields' => ['Rain_mm' => ['Monthly rainfall', 'mm']],
+        ],
         'elsenburg' => [
             'name' => 'Elsenburg', 'location' => 'Elsenburg, Western Cape',
             'instrument' => 'Professional agricultural weather station',
@@ -172,8 +181,8 @@ function station_catalogue() {
     $catalogue = [];
     foreach ($stations as $id => $station) {
         $station['id'] = $id;
-        $station['license'] = 'https://weather.sun.ac.za/docs/ODC_PDDL.pdf';
-        $station['source_timezone'] = $id === 'dc' ? 'UTC' : ($id === 'elsenburg' ? null : 'Africa/Johannesburg');
+        $station['license'] = $id === 'lcao' ? null : 'https://weather.sun.ac.za/docs/ODC_PDDL.pdf';
+        $station['source_timezone'] = $id === 'dc' ? 'UTC' : (in_array($id, ['elsenburg', 'lcao'], true) ? null : 'Africa/Johannesburg');
         $station['access'] = isset($station['archive']) ? ['/download/'] : [];
         $station['access'][] = '/api/history/';
         $station['access'][] = '/api/summary/';

@@ -30,11 +30,34 @@ Run `python3 services/usage.py` for seven days of [private API and MCP counters]
 
 Run `python3 -m unittest discover -s services/sonbesie/tests -q` for the collector regression suite. Run `php -l` on PHP files using the confirmed server-compatible PHP version. Verify `bin/xplanet --version` on the server and test execution through PHP. Confirm a plain clone has no Git submodules or gitlinks. Check `git status --short` after normal operation; it should be clean.
 
-Keep logs outside Git. `deploy/logrotate.conf` rotates `/home/weather/var/log/*.log` daily, retains 14 compressed copies, and uses `copytruncate` for cron redirection. The example crontab runs `/usr/sbin/logrotate` as `weather` with state in `/home/weather/var/run/logrotate.status`. Review old files in `/home/weather/services` separately before deleting or archiving them. The two rain migrations in `migrations/` are not repeatable; inspect the database columns before applying either, and do not run migrations during the repository cutover.
+Keep logs outside Git. `deploy/logrotate.conf` rotates `/home/weather/var/log/*.log` daily, retains 14 compressed copies, and uses `copytruncate` for cron redirection. The example crontab runs `/usr/sbin/logrotate` as `weather` with state in `/home/weather/var/run/logrotate.status`. Review old files in `/home/weather/services` separately before deleting or archiving them. The two October 2026 Sonbesie rain migrations in `migrations/` are not repeatable; inspect the database columns before applying either, and do not run migrations during the repository cutover.
 
 See `deploy/import-history.md` for the history graph, source revisions, and the redacted older-site import.
 
 The observed server baseline is RHEL 7.9, Apache 2.4.34, PHP 5.4.16 CLI, PHP 7.3.33 FPM under `weather`, Python 2.7.5, and Git 1.8.3.1. Web PHP can read the existing private configuration and dumps and execute the current xplanet binary; symlink serving and the new checkout context remain to be checked.
+
+## LCAO monthly rainfall
+
+Station `lcao` mirrors [La Colline Observatory](https://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall).
+Confirm automated access and redistribution terms with LCAO before publication.
+The university PDDL does not cover this external series. See the
+[rainfall plan](docs/rainfall-plan.md) for coverage and comparison rules.
+
+1. Run `python3 services/lcao.py --dry-run` to fetch and validate the table
+   without database access. Production uses the same script with
+   `/usr/bin/python`, system curl and MySQLdb.
+2. Apply only `migrations/20261227_lcao_monthly.sql` once before enabling
+   the API changes. The importer needs SELECT, INSERT and UPDATE on
+   `LCAO_Monthly`. The web reader needs SELECT.
+3. Run `/usr/bin/python services/lcao.py` for the initial import. Check
+   `SELECT COUNT(*), MIN(MonthStart), MAX(MonthStart), MAX(CheckedUTC) FROM LCAO_Monthly WHERE Active=1;`
+   and compare a closed month with the source.
+4. Add the LCAO line from `deploy/crontab.example` to the installed crontab
+   with WEATHER_PYTHON defined. It runs at 10:17 SAST daily. Check
+   `~/var/log/lcao.log` and CheckedUTC after the next run. A failed check
+   leaves the last accepted values and check time in place. For corrections
+   inspect all revisions for the month ordered by Revision. Only Active=1
+   contributes to queries. Disable the LCAO job independently if needed.
 
 ## Local download debugging
 
@@ -94,7 +117,7 @@ describe history and summaries. Station definitions and permitted statistics
 live in `app/stations.php`. Keep the source mappings in `app/observations.php`
 aligned. Run `python3 deploy/dev/tests/catalogue.py` and
 `bash deploy/dev/tests/integration.sh` from the project root. The latter
-uses disposable fixtures for all seven stations. Install Python jsonschema
+requires PyMySQL and uses disposable fixtures for all eight stations. Install Python jsonschema
 4.18+ for additional response validation. The local README sample contains
 only Sonbesie and the download log.
 
@@ -123,7 +146,7 @@ Only serve `public/`. The HTML pages include referrer and basic content policies
 Additional browser headers use `public/.htaccess` with mod_headers and
 AllowOverride FileInfo. See the rollout checks below before deployment.
 
-Minute-resolution history accepts up to seven days. Elsenburg history and summaries accept up to 366 days, with shorter limits for fine intervals. Downloads require an application/json POST
+Minute-resolution history accepts up to seven days. Elsenburg and LCAO histories and all summaries accept up to 366 days, with shorter limits for fine intervals. Downloads require an application/json POST
 of at most 4096 bytes with agreement and email, plus either an archive ID or
 a range of at most 93 days. Times are Unix seconds. Split longer exports into
 separate requests. Keep archive files as regular files under the configured
