@@ -15,10 +15,22 @@ foreach ([
     if (!$image || imagesx($image) !== 1024 || imagesy($image) !== 1024) {
         throw new RuntimeException("Invalid Moon image at $time");
     }
+    if ($time === '2026-12-27 23:30 +0200') {
+        // Cross the shaded surface and the soft transition into daylight.
+        $profile = [];
+        foreach ([180, 290, 310, 360] as $x) {
+            $profile[] = (imagecolorat($image, $x, 350) >> 8) & 255;
+        }
+        if ($profile[0] < 15 || $profile[0] > 55 || $profile[1] < 55 || $profile[1] > 90
+            || $profile[2] < 95 || $profile[2] > 135 || $profile[3] < 140) {
+            throw new RuntimeException('Expected visible shadow detail and a gradual transition');
+        }
+    }
+    // Estimate illumination above the shaded surface. The soft edge makes this approximate.
     $lit = $right = $up = 0;
     for ($y = 0; $y < 1024; $y += 4) {
         for ($x = 0; $x < 1024; $x += 4) {
-            if (((imagecolorat($image, $x, $y) >> 8) & 255) > 15) {
+            if (((imagecolorat($image, $x, $y) >> 8) & 255) > 60) {
                 ++$lit;
                 $right += $x - 511.5;
                 $up += 511.5 - $y;
@@ -28,7 +40,7 @@ foreach ([
     imagedestroy($image);
     $measured = $lit * 16 / (M_PI * (1024 * 0.45) ** 2);
     $angle = rad2deg(atan2($right, $up));
-    if (abs($measured - $fraction) > 0.015 || ($direction !== null && abs($angle - $direction) > 2)) {
+    if (abs($measured - $fraction) > 0.02 || ($direction !== null && abs($angle - $direction) > 2)) {
         throw new RuntimeException("Unexpected Moon at $time ($measured lit, $angle degrees)");
     }
 }

@@ -62,8 +62,8 @@ function moon_view($date) {
 function render_moon($timestamp, $destination) {
     $dir = temporary_directory();
     $texture = application_root() . '/resources/lroc_color_2k.jpg';
-    // The airless Moon has a sharp terminator and very little reflected earthlight.
-    $config = "[moon]\nmap=$texture\ntwilight=0.5\nshade=2\n";
+    // Keep Xplanet’s default soft transition and visible night-side detail.
+    $config = "[moon]\nmap=$texture\n";
     if (!is_file($texture) || file_put_contents("$dir/moon.cfg", $config) === false) {
         throw new RuntimeException('Moon image preparation failed');
     }
