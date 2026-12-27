@@ -52,22 +52,28 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <title>Weather data and API · Stellenbosch Weather</title>
 <meta name="description" content="Explore seven weather stations in and around Stellenbosch. Read Sonbesie observations, find historical archives and check sensor units and coverage.">
 <link rel="canonical" href="https://weather.sun.ac.za/api/">
-<link rel="stylesheet" href="/api/guide.css">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/api/guide.css?v=20261227d">
+<script defer src="/api/menu.js"></script>
 <script type="application/ld+json"><?= json_encode(['@context' => 'https://schema.org', '@graph' => $datasets], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) ?></script>
 </head>
 <body>
-<header>
-<nav aria-label="Site">
+<div class="site-banner">Stellenbosch Weather</div>
+<nav aria-label="Site" class="site-menu">
+<button type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-links" hidden><span></span></button>
+<div id="site-links">
     <a href="/">Home</a>
     <a href="/forecasts/">Forecasts</a>
     <a href="/graphs/">Graphs</a>
     <a href="/download/">Download</a>
     <a href="http://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall" target="_blank" rel="noopener">Rainfall</a>
     <a href="/about/">About</a>
+    <span>Location: 33&deg;55'42&quot; S, 18&deg;51'55&quot; E, Elevation: 119m</span>
+</div>
 </nav>
-<h1>Weather data and API</h1>
-<p>Explore seven stations in and around Stellenbosch, South Africa.</p></header>
 <main>
+<h1>Weather data and API</h1>
+<p>Explore seven stations in and around Stellenbosch, South Africa.</p>
 <nav aria-label="On this page"><a href="#observations">Read observations</a><a href="#analysis">Summaries</a><a href="#stations">Stations and fields</a>
 <a href="#mcp">Connect an AI assistant</a><a href="#exports">Bulk downloads</a><a href="/api/openapi.json">OpenAPI JSON</a></nav>
 <section id="observations">

@@ -1,0 +1,12 @@
+.site-banner {
+    min-height: 120px;
+    display: grid;
+    place-items: center;
+    padding: 0 .75rem;
+    background: linear-gradient(#0002, #0004), url('/assets/jonkershoek-mountains.jpg') center top / cover;
+    color: aliceblue;
+    text-align: center;
+    text-shadow: 0 1px 4px #0009;
+    font: 500 clamp(1.5rem, 1.375rem + 1.5vw, 2.5rem)/1.2 system-ui, sans-serif;
+    margin: 0;
+}

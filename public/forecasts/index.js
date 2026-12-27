@@ -7,7 +7,6 @@ async function refresh() {
     try {
         const response = await fetch(apiBaseUrl + 'forecast/');
         const data = await response.json();
-        console.log(data);
 
         clearAlertMessage();
 
@@ -45,6 +44,15 @@ function setAlertMessage(message, type) {
     alertPlaceholder.append(wrapper)
 }
 
+// Match each amount to its forecast interval. Missing data is different from zero.
+function precipitation(data) {
+    for (const hours of [1, 6, 12]) {
+        const amount = data[`next_${hours}_hours`]?.details?.precipitation_amount;
+        if (Number.isFinite(amount)) return `${amount.toFixed(1)} mm / ${hours} h`;
+    }
+    return '—';
+}
+
 function updateForecast(data) {
     if (!data.properties || !data.properties.timeseries) {
         setAlertMessage('Invalid forecast data format', 'warning');
@@ -58,11 +66,11 @@ function updateForecast(data) {
 
     // Create main container
     const mainDiv = document.createElement('div');
-    mainDiv.style.cssText = 'padding: 20px; max-width: 1200px; margin: 0 auto;';
+    mainDiv.style.cssText = 'padding: 16px 0; max-width: 1200px; margin: 0 auto;';
 
     // Add title
-    const title = document.createElement('h2');
-    title.textContent = 'Weather Forecast';
+    const title = document.createElement('h1');
+    title.textContent = 'Weather Forecast (SAST)';
     title.style.cssText = 'color: #333; margin-bottom: 20px;';
     mainDiv.appendChild(title);
 
@@ -83,12 +91,12 @@ function updateForecast(data) {
 
     // Create hourly forecast cards
     const cardsSection = document.createElement('div');
-    cardsSection.style.cssText = 'display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px;';
+    cardsSection.className = 'hourly-cards';
 
     // Show first 24 hours in cards for quick reading
     timeseries.slice(0, 24).forEach(entry => {
         const card = document.createElement('div');
-        card.style.cssText = 'background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); text-align: center;';
+        card.className = 'card text-center p-2';
 
         const time = document.createElement('div');
         time.textContent = formatTime(entry.time);
@@ -101,13 +109,13 @@ function updateForecast(data) {
         card.appendChild(icon);
 
         const temp = document.createElement('div');
-        temp.textContent = `${entry.data.instant.details.air_temperature}°C`;
+        temp.textContent = `${entry.data.instant.details.air_temperature.toFixed(1)}°C`;
         temp.style.cssText = 'font-size: 24px; font-weight: bold; color: #333;';
         card.appendChild(temp);
 
         const precip = document.createElement('div');
-        const precipAmount = entry.data.next_1_hours?.details?.precipitation_amount || 0;
-        precip.textContent = `💧 ${precipAmount} mm`;
+        const precipAmount = precipitation(entry.data);
+        precip.textContent = `💧 ${precipAmount}`;
         precip.style.cssText = 'font-size: 12px; color: #666; margin-top: 5px;';
         card.appendChild(precip);
 
@@ -128,6 +136,10 @@ function updateForecast(data) {
     tableTitle.textContent = 'Detailed Forecast';
     tableTitle.style.cssText = 'color: #555; margin-bottom: 15px;';
     tableSection.appendChild(tableTitle);
+    const hint = document.createElement('p');
+    hint.className = 'small text-body-secondary';
+    hint.textContent = 'Rain totals cover the following interval. A dash means no forecast is available.';
+    tableSection.appendChild(hint);
 
     const table = document.createElement('table');
     table.style.cssText = 'width: 100%; border-collapse: collapse;';
@@ -135,10 +147,10 @@ function updateForecast(data) {
     const thead = document.createElement('thead');
     thead.innerHTML = `
         <tr style="background: #f5f5f5;">
-            <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Time</th>
+            <th style="padding: 12px; text-align: left; border-bottom: 2px solid #ddd;">Time (SAST)</th>
             <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;"></th>
             <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;">Temp (°C)</th>
-            <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;" title="Precipitation (mm)">Pcpn (mm)</th>
+            <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;" title="Total precipitation over the following interval">Rain / interval</th>
             <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;">Wind (m/s)</th>
             <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;">Humidity (%)</th>
             <th style="padding: 12px; text-align: center; border-bottom: 2px solid #ddd;">Pressure (hPa)</th>
@@ -152,10 +164,10 @@ function updateForecast(data) {
         row.style.cssText = index % 2 === 0 ? 'background: #fafafa;' : '';
 
         const details = entry.data.instant.details;
-        const precipAmount = entry.data.next_1_hours?.details?.precipitation_amount || 0;
+        const precipAmount = precipitation(entry.data);
         const symbolCode = entry.data.next_1_hours?.summary?.symbol_code || entry.data.next_6_hours?.summary?.symbol_code;
 
-        const values = [formatTime(entry.time), symbolCode, details.air_temperature, precipAmount,
+        const values = [formatTime(entry.time), symbolCode, details.air_temperature.toFixed(1), precipAmount,
             details.wind_speed, details.relative_humidity, details.air_pressure_at_sea_level];
         values.forEach((value, column) => {
             const cell = row.insertCell();
@@ -241,6 +253,7 @@ function createTemperatureChart(timeseries) {
             responsive: true,
             maintainAspectRatio: true,
             plugins: {
+                tooltip: { callbacks: { title: stationTooltip } },
                 legend: { display: true, position: 'top' },
                 annotation: { annotations: annotations }
             },
@@ -262,10 +275,10 @@ function createTemperatureChart(timeseries) {
                     ticks: {
                         source: 'auto',
                         callback: function(value, index, ticks) {
-                            const date = new Date(value);
+                            const date = stationTime(value);
                             // Keep labels centered at Noon
-                            if (date.getHours() === 12) {
-                                return moment(date).format('ddd DD/MM');
+                            if (date.hour() === 12) {
+                                return date.format('ddd DD/MM');
                             }
                             return null;
                         },
@@ -280,9 +293,9 @@ function createTemperatureChart(timeseries) {
                         // Move gridlines to Midnight
                         color: (context) => {
                             if (context.tick && context.tick.value) {
-                                const date = new Date(context.tick.value);
+                                const date = stationTime(context.tick.value);
                                 // Draw a solid line only at the start of the day (midnight)
-                                if (date.getHours() === 0) {
+                                if (date.hour() === 0) {
                                     return 'rgba(0,0,0,0.15)';
                                 }
                             }
@@ -298,12 +311,7 @@ function createTemperatureChart(timeseries) {
 }
 
 function formatTime(isoString) {
-    const date = new Date(isoString);
-    const hours = date.getHours().toString().padStart(2, '0');
-    const minutes = date.getMinutes().toString().padStart(2, '0');
-    const day = date.getDate();
-    const month = date.getMonth() + 1;
-    return `${day}/${month} ${hours}:${minutes}`;
+    return stationTime(isoString).format('DD/MM HH:mm');
 }
 
 function getWeatherIcon(symbolCode, size = '40px') {

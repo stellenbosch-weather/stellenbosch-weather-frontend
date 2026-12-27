@@ -157,9 +157,11 @@ async function downloadHistory() {
 function enableButtons() {
     const checkbox = document.getElementById('acceptTermsYes');
     const emailInput = document.getElementById('email');
-    const buttons = document.querySelectorAll('button[type="button"]');
+    const buttons = document.querySelectorAll('button[data-download]');
 
-    const isValid = checkbox.checked && emailInput.value.includes('@');
+    const validEmail = emailInput.validity.valid;
+    emailInput.classList.toggle('is-invalid', !!emailInput.value && !validEmail);
+    const isValid = checkbox.checked && validEmail;
 
     buttons.forEach(button => {
         button.disabled = !isValid;

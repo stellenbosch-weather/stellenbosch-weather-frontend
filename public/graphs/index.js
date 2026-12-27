@@ -86,8 +86,8 @@ async function fetchHistory() {
 }
 
 const fieldDescriptions = {
-    'TrackerWM_Avg': 'Direct Normal Irradiance(DNI)',
-    'Tracker2WM_Avg': 'Direct Normal Irradiance(DNI) (not installed anymore)',
+    'TrackerWM_Avg': 'Direct normal irradiance (tracker 1)',
+    'Tracker2WM_Avg': 'Direct normal irradiance (tracker 2, retired)',
     'ShadowWM_Avg': 'Diffuse Horizontal Irradiance (DHI)',
     'SunWM_Avg': 'Global Horizontal Irradiance (GHI)',
     'ShadowbandWM_Avg': 'Diffuse Horizontal Irradiance (DHI) Shadow Band',
@@ -99,7 +99,18 @@ const fieldDescriptions = {
     'WindDir_SD1_WVT': 'Wind direction standard deviation',
     'BP_mB_Avg': 'Barometric pressure',
     'UVA_Avg': 'Average UV A',
-    'UVB_Avg': 'Average UV B'
+    'UVB_Avg': 'Average UV B',
+    BattV_Min: 'Minimum battery voltage',
+    Batt24V_Min: 'Minimum 24 V supply voltage',
+    Rain_1_Tot: 'Rain this minute',
+    Rain_1_Accumulated: 'Accumulated rain'
+};
+
+// Only use units confirmed by the Sonbesie catalogue.
+const fieldUnits = {
+    AirTC_Avg: '°C', RH: '%', WS_ms_S_WVT: 'm/s', WindDir_D1_WVT: '°', WindDir_SD1_WVT: '°',
+    BP_mB_Avg: 'hPa', Rain_1_Tot: 'mm', Rain_1_Accumulated: 'mm', BattV_Min: 'V', Batt24V_Min: 'V',
+    SunWM_Avg: 'W/m²', ShadowbandWM_Avg: 'W/m²', UVA_Avg: 'W/m²', UVB_Avg: 'W/m²'
 };
 
 function setupHistoryControls(data, activeKeys = []) {
@@ -142,7 +153,7 @@ function setupHistoryControls(data, activeKeys = []) {
 
         const description = document.createElement('div');
         description.className = 'text-muted small';
-        description.textContent = fieldDescriptions[key] || '';
+        description.textContent = (fieldDescriptions[key] || key) + ' (' + (fieldUnits[key] || 'unit unconfirmed') + ')';
 
         wrapper.appendChild(checkbox);
         wrapper.appendChild(label);
@@ -175,11 +186,8 @@ function createHistoryChart(selectedDate) {
                         unit: 'hour',
                         displayFormats: { hour: 'HH:mm' }
                     },
-                    ticks: { callback: value => moment(value).utcOffset(2).format('HH:mm') },
+                    ticks: { maxTicksLimit: 13, callback: value => moment(value).utcOffset(2).format('HH:mm') },
                     title: { display: true, text: 'Time (SAST)' }
-                },
-                y: {
-                    title: { display: true, text: 'Value' }
                 }
             },
             plugins: {
@@ -210,17 +218,21 @@ function updateChartDatasets() {
     const datasets = [];
     const controls = document.querySelectorAll('#historyControls input[type="checkbox"]');
     
-    // Define some colors for different fields
     const colors = [
-        '#ff6384', '#36a2eb', '#4bc0c0', '#ff9f40', '#9966ff', 
-        '#ffcd56', '#c9cbcf', '#77dd77', '#f4a460', '#e06666'
+        '#872891', '#156964', '#a5520b', '#b71b40', '#755b04', '#634bd0',
+        '#075bb3', '#008557', '#aa381d', '#484085', '#a32269', '#36657e',
+        '#604b24', '#5a7821', '#8d3d50', '#006d83', '#263b90', '#583463'
     ];
-
+    const axes = new Map();
     controls.forEach((cb, index) => {
         if (cb.checked) {
             const key = cb.id.replace('check_', '');
+            const unit = fieldUnits[key];
+            const group = unit || key;
+            if (!axes.has(group)) axes.set(group, 'y' + axes.size);
             datasets.push({
-                label: key.replace(/_/g, ' '),
+                yAxisID: axes.get(group),
+                label: (fieldDescriptions[key] || key) + ' (' + (unit || 'unit unconfirmed') + ')',
                 data: originalData.map(entry => ({
                     x: moment.parseZone(entry.TimeStamp + '+02:00').toDate(),
                     y: entry[key]
@@ -234,6 +246,22 @@ function updateChartDatasets() {
         }
     });
 
+    // When more than two units are selected, stack the plots to preserve horizontal space.
+    const scales = historyChart.options.scales;
+    for (const id of Object.keys(scales)) {
+        if (id !== 'x') delete scales[id];
+    }
+    axes.forEach((id, group) => {
+        scales[id] = {
+            type: 'linear',
+            position: axes.size === 2 && id === 'y1' ? 'right' : 'left',
+            stack: axes.size > 2 ? 'measurements' : undefined,
+            title: { display: true, text: group },
+            grid: { drawOnChartArea: axes.size !== 2 || id === 'y0' }
+        };
+    });
+    const plot = document.getElementById('historyPlot');
+    if (plot?.style) plot.style.minHeight = axes.size > 2 ? (axes.size * 180 + 100) + 'px' : '';
     historyChart.data.datasets = datasets;
     historyChart.update();
 }

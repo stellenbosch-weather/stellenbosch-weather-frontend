@@ -1,20 +1,26 @@
 * { box-sizing: border-box }
-body { margin: 0; font: 1rem/1.6 system-ui, sans-serif; color: #203646 }
-header {
-    color: white; background: linear-gradient(100deg, #092d42ee, #123c4f88), url(/assets/jonkershoek-mountains.jpg) center / cover;
-    padding: 1.4rem max(5%, (100% - 54rem)/2) 2.3rem;
+body { margin: 0; font: 1rem/1.5 system-ui, sans-serif; color: #212529; background: white }
+.site-menu { background: #f8f9fa; padding: .5rem .75rem }
+.site-menu button { padding: .25rem .75rem; background: none; border: 1px solid #0002; border-radius: .375rem }
+.site-menu button span { display: block; width: 30px; height: 30px; background: linear-gradient(#555 0 0) center / 22px 2px no-repeat }
+.site-menu button span::before { content: ""; display: block; width: 22px; margin: auto; height: 14px; position: relative; top: 7px; border-block: 2px solid #555 }
+#site-links { display: flex; align-items: center; color: #000a }
+#site-links a { color: inherit; text-decoration: none; padding: .5rem }
+#site-links a:hover { color: #000 }
+#site-links span { margin-left: auto }
+@media (min-width: 992px) { .site-menu button { display: none } }
+@media (max-width: 991px) {
+    .site-menu button:not([hidden]) + #site-links:not(.expanded) { display: none }
+    #site-links, #site-links a { display: block; padding-inline: 0 }
 }
-nav { display: flex; gap: .5rem 1.5rem; flex-wrap: wrap; font-weight: 600 }
-header nav a { text-decoration: none }
-header nav a:hover { text-decoration: underline }
-a { color: #006578; text-underline-offset: .2em }
-header a { color: inherit }
-h1, h2, h3 { line-height: 1.25; margin-bottom: .5rem }
+main nav { display: flex; gap: .5rem 1.5rem; flex-wrap: wrap; font-weight: 600 }
+a { color: #0d6efd; text-underline-offset: .2em }
+h1, h2, h3 { font-weight: 500; line-height: 1.2; margin-bottom: .5rem }
+h2 { font-size: clamp(1.5rem, 1.325rem + .9vw, 2rem) }
 h1 { font-size: clamp(2rem, 6vw, 3.1rem); letter-spacing: -.04em }
-header p { margin: 0; font-size: 1.12rem }
 main { width: min(90%, 54rem); margin: 1.4rem auto 5rem }
 section { margin-top: 1.5rem; border-top: 1px solid #c5d5dd }
-h2 { font-size: 1.65rem }
+
 code { font-size: .93em; color: #135372; overflow-wrap: anywhere }
 pre { background: #123346; border-radius: .5rem; padding: 1rem; white-space: pre-wrap }
 pre code { color: #edfcff }

@@ -135,9 +135,16 @@ async function refreshMoon() {
             phaseName = 'Waning Crescent';
         }
 
-        const moonTimes = SunCalc.getMoonTimes(date, -33.9, 18.9)
-        const moonriseTime = moonTimes.rise ? moment(moonTimes.rise).format('HH:mm') : 'N/A';
-        const moonsetTime = moonTimes.set ? moment(moonTimes.set).format('HH:mm') : 'N/A';
+        // A SAST calendar day spans two UTC dates. SunCalc accepts UTC or browser days.
+        const start = stationTime(date).startOf('day');
+        const days = [start, start.clone().add(1, 'day')].map(day =>
+            SunCalc.getMoonTimes(day.toDate(), -33.9, 18.9, true));
+        const moonTimes = {};
+        for (const event of ['rise', 'set']) {
+            moonTimes[event] = days.map(day => day[event]).find(time => time && start.isSame(time, 'day'));
+        }
+        const moonriseTime = moonTimes.rise ? stationTime(moonTimes.rise).format('HH:mm') : 'N/A';
+        const moonsetTime = moonTimes.set ? stationTime(moonTimes.set).format('HH:mm') : 'N/A';
 
         moonStats.innerHTML = `
             <div><span class="fw-bold">${phaseName}</span></div>
@@ -182,16 +189,16 @@ async function refreshMoonImage() {
 
 async function refreshSun() {
     try {
-        const date = new Date();
+        const date = stationTime().startOf('day').hour(12).toDate();
         const sunTimes = SunCalc.getTimes(date, -33.9, 18.9);
-        const sunriseTime = sunTimes.sunrise ? moment(sunTimes.sunrise).format('HH:mm') : 'N/A';
-        const sunsetTime = sunTimes.sunset ? moment(sunTimes.sunset).format('HH:mm') : 'N/A';
-        const solarNoonTime = sunTimes.solarNoon ? moment(sunTimes.solarNoon).format('HH:mm') : 'N/A';
+        const sunriseTime = sunTimes.sunrise ? stationTime(sunTimes.sunrise).format('HH:mm') : 'N/A';
+        const sunsetTime = sunTimes.sunset ? stationTime(sunTimes.sunset).format('HH:mm') : 'N/A';
+        const solarNoonTime = sunTimes.solarNoon ? stationTime(sunTimes.solarNoon).format('HH:mm') : 'N/A';
 
         sunStats.innerHTML = `
             <div><span class="fw-bold">Sunrise:</span> ${sunriseTime}</div>
             <div><span class="fw-bold">Solar Noon:</span> ${solarNoonTime}</div>
-            <div><span class="fw-bold">Sunset:</span>${sunsetTime}</div>
+            <div><span class="fw-bold">Sunset:</span> ${sunsetTime}</div>
         `;
 
     } catch (error) {
@@ -247,7 +254,7 @@ function refreshStars() {
     Pisces: Mar 12 – Apr 18
      */
     try {
-        const now = moment();
+        const now = stationTime();
         const month = now.month() + 1; // moment months are 0-indexed
         const day = now.date();
 
@@ -319,22 +326,22 @@ function clearCurrent() {
 }
 
 function isWeatherStationOffline(timestamp, now = moment()) {
-    const measurementTime = moment(timestamp, "YYYY-MM-DD HH:mm:ss", true);
+    const measurementTime = readingTime(timestamp);
 
     return measurementTime.isValid() &&
         now.diff(measurementTime) > weatherStationOfflineThresholdMs;
 }
 
 function measurement(value) {
-    return isNumeric(value) ? Number(value) : '—';
+    return isNumeric(value) ? Number(value).toFixed(1) : '—';
 }
 
 function updateCurrent(data) {
     try {
-        const momentObject = moment(data["TimeStamp"], "YYYY-MM-DD HH:mm:ss");
+        const momentObject = readingTime(data["TimeStamp"]);
 
         let windSpeedNum = Number(data["WS_ms_S_WVT"]);
-        let windString = windSpeedNum + " m/s, " +
+        let windString = windSpeedNum.toFixed(1) + " m/s, " +
             windSectorFromAngle(data["WindDir_D1_WVT"]);
 
         if (windSpeedNum < 0.5) windString = "calm";
@@ -361,10 +368,10 @@ function updateCurrent(data) {
             `<div><span class="fw-bold">Wind:</span> ${windString}</div>`,
             `<div><span class="fw-bold">Rain today:</span> ${rainString}</div>`,
             `<div><span class="fw-bold">Humidity:</span> ${measurement(data["RH"])}%</div>`,
-            `<div><span class="fw-bold">Barometer:</span> ${measurement(data["BP_mB_Avg"])}hPa</div>`,
+            `<div><span class="fw-bold">Barometer:</span> ${measurement(data["BP_mB_Avg"])} hPa</div>`,
         ].join('')
 
-        $("time#currentUpdated").timeago("update", new Date(data['TimeStamp']));
+        $("time#currentUpdated").timeago("update", momentObject.toDate());
     } catch (error) {
         console.error('Error updating current:', error);
         setAlertMessage('Error updating current weather', 'danger')
@@ -378,16 +385,15 @@ function clearTemperature() {
 function updateTemperature(data) {
     try {
         if (isNumeric(data["AirTC_Avg"])) {
-            let temperature = Number(data["AirTC_Avg"]);
-            temperature = Math.round(temperature * 10) / 10;
+            const temperature = measurement(data["AirTC_Avg"]);
             outdoorTemperature.textContent = `${temperature}°C`;
         } else {
             outdoorTemperature.innerHTML = "<span class='text-muted'>---</span>";
         }
 
         if(isNumeric(data["min_temp"]) && isNumeric(data["max_temp"])) {
-            const minTime = moment(data["min_temp_time"], "HH:mm:ss").format("HH:mm");
-            const maxTime = moment(data["max_temp_time"], "HH:mm:ss").format("HH:mm");
+            const minTime = moment.utc(data["min_temp_time"], "HH:mm:ss").format("HH:mm");
+            const maxTime = moment.utc(data["max_temp_time"], "HH:mm:ss").format("HH:mm");
 
             outdoorTemperatureFooter.innerHTML = `
             <div>Max: ${measurement(data["max_temp"])}&deg;C @ ${maxTime}</div>
@@ -412,8 +418,8 @@ function updateForecast(data) {
         return;
     }
 
-    const today = moment().startOf('day');
-    const tomorrow = moment().add(1, 'days').startOf('day');
+    const today = stationTime().startOf('day');
+    const tomorrow = today.clone().add(1, 'day');
     const todayStr = today.format('YYYY-MM-DD');
     const tomorrowStr = tomorrow.format('YYYY-MM-DD');
 
@@ -423,7 +429,7 @@ function updateForecast(data) {
     let tomorrowSymbol = '';
 
     data.properties.timeseries.forEach(entry => {
-        const time = moment(entry.time);
+        const time = stationTime(entry.time);
         const temp = entry.data.instant.details.air_temperature;
         const dateStr = time.format('YYYY-MM-DD');
         const symbol = entry.data.next_1_hours?.summary?.symbol_code || entry.data.next_6_hours?.summary?.symbol_code;
@@ -440,7 +446,7 @@ function updateForecast(data) {
     // Fallback to first available symbol if noon isn't found
     if (!todaySymbol && todayTemps.length > 0) todaySymbol = data.properties.timeseries[0].data.next_1_hours?.summary?.symbol_code || data.properties.timeseries[0].data.next_6_hours?.summary?.symbol_code;
     if (!tomorrowSymbol && tomorrowTemps.length > 0) {
-        const firstTom = data.properties.timeseries.find(e => moment(e.time).format('YYYY-MM-DD') === tomorrowStr);
+        const firstTom = data.properties.timeseries.find(e => stationTime(e.time).format('YYYY-MM-DD') === tomorrowStr);
         tomorrowSymbol = firstTom?.data.next_1_hours?.summary?.symbol_code || firstTom?.data.next_6_hours?.summary?.symbol_code;
     }
 
@@ -455,18 +461,18 @@ function updateForecast(data) {
         <div class="row">
             <div class="col">
                 <div class="fw-bold">${today.format("dddd, D MMMM YYYY")}</div>
-                <div>Max: ${todayMax}°C Min: ${todayMin}°C</div>
+                <div>Max: ${measurement(todayMax)}°C Min: ${measurement(todayMin)}°C</div>
             </div>
-            <div class="col">
+            <div class="col-auto">
                 ${getWeatherIcon(todaySymbol, "50px")}
             </div>
         </div>
         <div class="row mt-1">
             <div class="col">
                 <div class="fw-bold">${tomorrow.format("dddd, D MMMM YYYY")}</div>
-                <div>Max: ${tomorrowMax}°C Min: ${tomorrowMin}°C</div>
+                <div>Max: ${measurement(tomorrowMax)}°C Min: ${measurement(tomorrowMin)}°C</div>
             </div>
-            <div class="col">
+            <div class="col-auto">
                 ${getWeatherIcon(tomorrowSymbol, "50px")}
             </div>
         </div>
@@ -506,7 +512,7 @@ function createTemperatureChart(historyData) {
     const chartData = historyData
         .filter(entry => entry.AirTC_Avg !== null && entry.TimeStamp)
         .map(entry => {
-            const date = new Date(entry.TimeStamp);
+            const date = readingTime(entry.TimeStamp).toDate();
             return isNaN(date.getTime()) ? null : { x: date, y: entry.AirTC_Avg };
         })
         .filter(entry => entry !== null);
@@ -521,13 +527,13 @@ function createTemperatureChart(historyData) {
     historyData.forEach((entry, index) => {
         if (index === historyData.length - 1 || !entry.TimeStamp || !historyData[index+1].TimeStamp) return;
 
-        const date = new Date(entry.TimeStamp);
+        const date = readingTime(entry.TimeStamp).toDate();
         const sunTimes = SunCalc.getTimes(date, lat, lng);
         const isNight = date < sunTimes.sunrise || date > sunTimes.sunset;
 
         if (isNight) {
             const isStartOfBlock = index === 0 || (function() {
-                const prevDate = new Date(historyData[index-1].TimeStamp);
+                const prevDate = readingTime(historyData[index-1].TimeStamp).toDate();
                 const prevSun = SunCalc.getTimes(prevDate, lat, lng);
                 return !(prevDate < prevSun.sunrise || prevDate > prevSun.sunset);
             })();
@@ -535,7 +541,7 @@ function createTemperatureChart(historyData) {
             annotations.push({
                 type: 'box',
                 xMin: date,
-                xMax: new Date(historyData[index+1].TimeStamp),
+                xMax: readingTime(historyData[index+1].TimeStamp).toDate(),
                 backgroundColor: 'rgba(0, 0, 50, 0.07)',
                 borderWidth: 0,
                 drawTime: 'beforeDatasetsDraw',
@@ -567,6 +573,7 @@ function createTemperatureChart(historyData) {
             responsive: true,
             maintainAspectRatio: true,
             plugins: {
+                tooltip: { callbacks: { title: stationTooltip } },
                 legend: { display: true, position: 'top' },
                 annotation: { annotations: annotations }
             },
@@ -585,9 +592,9 @@ function createTemperatureChart(historyData) {
                     ticks: {
                         source: 'auto',
                         callback: function(value) {
-                            const date = new Date(value);
-                            if (date.getHours() === 12) {
-                                return moment(date).format('ddd DD/MM');
+                            const date = stationTime(value);
+                            if (date.hour() === 12) {
+                                return date.format('ddd DD/MM');
                             }
                             return null;
                         },
@@ -597,8 +604,8 @@ function createTemperatureChart(historyData) {
                     grid: {
                         color: (context) => {
                             if (context.tick && context.tick.value) {
-                                const date = new Date(context.tick.value);
-                                if (date.getHours() === 0) return 'rgba(0,0,0,0.15)';
+                                const date = stationTime(context.tick.value);
+                                if (date.hour() === 0) return 'rgba(0,0,0,0.15)';
                             }
                             return 'transparent';
                         }
