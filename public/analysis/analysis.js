@@ -98,9 +98,13 @@ function display(data, url) {
     }
     if (data.difference !== null) add(result, 'p', 'Second minus first · ' + value(data.difference));
     const links = add(result, 'nav', '');
-    add(links, 'a', 'Download CSV').href = url + '&format=csv';
-    add(links, 'a', 'Open JSON').href = url;
+    for (const [format, label] of [['csv', 'Download CSV'], ['json', 'Open JSON']]) {
+        const link = add(links, 'a', label);
+        link.href = format === 'csv' ? url + '&format=csv' : url;
+        link.addEventListener('click', () => window.weatherAnalytics?.analysis(data, format));
+    }
     result.hidden = false;
+    window.weatherAnalytics?.analysis(data);
 }
 
 controls.station.addEventListener('change', configureStation);

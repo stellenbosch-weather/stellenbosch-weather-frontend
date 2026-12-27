@@ -72,6 +72,10 @@ async function fetchHistory() {
                 updateChartAxis(selectedDate);
                 updateChartDatasets();
             }
+            if (data.length) {
+                const selected = document.querySelectorAll('#historyControls input:checked');
+                selected.forEach(cb => window.weatherAnalytics?.graph(cb.id.replace('check_', ''), 'history'));
+            }
         }
     } catch (error) {
         console.error('Error fetching history:', error);
@@ -126,7 +130,10 @@ function setupHistoryControls(data, activeKeys = []) {
             checkbox.checked = (key === 'AirTC_Avg'); // Temperature default
         }
         
-        checkbox.onchange = () => updateChartDatasets();
+        checkbox.onchange = () => {
+            updateChartDatasets();
+            if (checkbox.checked && originalData.length) window.weatherAnalytics?.graph(key, 'selection');
+        };
 
         const label = document.createElement('label');
         label.className = 'form-check-label fw-bold';

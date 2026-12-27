@@ -62,6 +62,7 @@ async function downloadFile(station) {
         a.download = `weather-data-${station}.zip`;
         document.body.appendChild(a);
         a.click();
+        window.weatherAnalytics?.download(station);
         window.URL.revokeObjectURL(downloadUrl);
         a.remove();
     } catch (error) {
@@ -142,6 +143,7 @@ async function downloadHistory() {
         a.download = `weather-data-sb-${startDate}-to-${endDate}.zip`;
         document.body.appendChild(a);
         a.click();
+        window.weatherAnalytics?.download('sb', startDate, endDate);
         window.URL.revokeObjectURL(downloadUrl);
         a.remove();
     } catch (error) {

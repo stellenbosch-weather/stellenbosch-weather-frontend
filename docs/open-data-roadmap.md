@@ -1,6 +1,6 @@
 # Stellenbosch Weather open data and MCP roadmap
 
-**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. Phase 4 is included in version 1.1.0.
+**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. Phase 4 is included in version 1.1.0. Phase 5.1 and 5.2 are implemented.
 
 Make it easy for researchers, developers and AI assistants to find, understand
 and reuse station observations. A useful test question is “How much rain fell
@@ -216,6 +216,53 @@ The first additions address the comparison, climate and solar questions
 already identified in this roadmap. No new scheduled work or external API
 requests are required. Before releasing the 1.1.0 registry update verify
 the analysis routes and seventh MCP tool against the deployed site.
+
+## Phase 5 — Measure demand across the website, API and MCP
+
+Use the existing GA4 property to compare feature use across all seven stations.
+Count successful operations separately from discovery and setup. Exclude
+automated checks and background polling from demand estimates.
+
+- [x] **5.1** Share [one Google tag](../public/analytics.js) across the five
+  existing pages, the analysis form and API guide using measurement ID
+  `G-4DYH19E386`. Strip query strings and fragments from the configured page
+  location and reduce the referrer to its origin.
+- [x] **5.2** Record the frontend events below with `access_channel=web`.
+- [ ] **5.3** Add a shared server-side GA4 Measurement Protocol client.
+  Keep its secret outside the web root, review privacy and consent, and
+  ensure delivery failures cannot block weather requests.
+- [ ] **5.4** Track API operations and MCP tool calls by channel, station,
+  operation and outcome. Separate discovery, site traffic and external
+  use. Avoid counting shared backend work twice.
+- [ ] **5.5** Register event-scoped dimensions and numeric metrics in GA4.
+  Check reporting by station, measurement, channel and feature.
+- [ ] **5.6** Build a Looker Studio dashboard showing adoption over time,
+  popular features, exports and success rates.
+- [ ] **5.7** Extend local aggregate counters for volume, latency, failures
+  and rate limits. Compare with GA4 to assess collection gaps.
+
+### Frontend event definitions
+
+| Event | When it counts |
+| --- | --- |
+| `weather_graph_view` | Each series displayed on a nonempty history load, newly checked measurement or home temperature chart. Use `graph_source` to distinguish `history`, `selection` and `home`. |
+| `weather_analysis` | A report renders, including reports with incomplete coverage. |
+| `weather_comparison` | A two-period report renders. This is a subset of analyses. |
+| `weather_export` | A user clicks CSV or JSON on a report. This measures intent. |
+| `weather_download` | A nonempty ZIP response reaches the browser and saving starts. Disk writes cannot be confirmed. |
+| `api_docs_view` | The API guide loads, once per page. |
+| `mcp_setup_view` | The setup heading enters the viewport, once per page in browsers with IntersectionObserver. |
+
+Use catalogue `station_id` and `measurement`, calculation `analysis_type`
+and `export_format` where applicable. The inclusive first period or download
+range determines `history_range` (up to 1, 7, 31 or 366 days, then
+`multi_year`, or `archive` for fixed ZIPs). Keep emails, raw dates, free
+text, request bodies and URLs out of custom event parameters.
+
+Run `node deploy/dev/tests/analytics.cjs` locally. After deployment, verify
+one page view per navigation and the events above in GA4 DebugView. Review
+automatic enhanced measurement separately. Browser blocking can reduce
+counts. Guide and setup views alone cannot establish actual API or MCP use.
 
 ## Decisions to record
 

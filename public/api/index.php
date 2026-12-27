@@ -39,7 +39,7 @@ foreach ($stations as $s) {
         $datasets[] = $dataset;
     }
 }
-header("Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'");
+header("Content-Security-Policy: default-src 'self'; script-src 'self' https://www.googletagmanager.com; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' https://*.google-analytics.com https://www.googletagmanager.com; base-uri 'self'; object-src 'none'; frame-ancestors 'self'");
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 ?>
@@ -48,6 +48,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script defer src="/analytics.js"></script>
 <title>Weather data and API · Stellenbosch Weather</title>
 <meta name="description" content="Explore seven weather stations in and around Stellenbosch. Read Sonbesie observations, find historical archives and check sensor units and coverage.">
 <link rel="canonical" href="https://weather.sun.ac.za/api/">

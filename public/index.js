@@ -607,6 +607,7 @@ function createTemperatureChart(historyData) {
             }
         }
     });
+    window.weatherAnalytics?.graph('AirTC_Avg', 'home');
 }
 
 async function showTemperatureHistory() {
@@ -614,7 +615,7 @@ async function showTemperatureHistory() {
         const response = await fetch(apiBaseUrl + 'history/');
         const data = await response.json();
 
-        if (Array.isArray(data) && data.length > 0) {
+        if (response.ok && Array.isArray(data) && data.length > 0) {
             chartModal.show();
             // We wait a bit for the modal to be visible so the chart can calculate its size
             setTimeout(() => {
