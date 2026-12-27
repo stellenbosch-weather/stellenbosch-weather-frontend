@@ -155,6 +155,8 @@ with tempfile.TemporaryDirectory() as folder:
         assert len((site / 'var/log/php_errors.log').read_text().splitlines()) == 1
         if os.getenv('WEATHER_STATION_FIXTURES'):
             ga4_http.verify(site)
+            from usage_http import verify_counters
+            verify_counters(root, site, base, request)
         print('Local API checks passed.')
     finally:
         server.terminate()

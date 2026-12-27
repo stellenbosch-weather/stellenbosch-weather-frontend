@@ -98,22 +98,3 @@ function mcp_dispatch($request, &$metric) {
     }
     return ['jsonrpc' => '2.0', 'id' => $id, 'result' => (object)$result];
 }
-
-// Seven rotating daily totals. Only fixed operation labels, counts and duration.
-function mcp_metric($name, $error, $elapsed) {
-    $path = runtime_file('cache', 'mcp-metrics-' . gmdate('w') . '.json');
-    $handle = fopen($path, 'c+');
-    if (!$handle || !flock($handle, LOCK_EX | LOCK_NB)) return;
-    $day = gmdate('Y-m-d');
-    $totals = json_decode(stream_get_contents($handle), true);
-    if (($totals['utc'] ?? null) !== $day) $totals = ['utc' => $day];
-    $stats = $totals[$name] ?? ['calls' => 0, 'errors' => 0, 'total_ms' => 0];
-    $stats['calls']++;
-    $stats['errors'] += (int)$error;
-    $stats['total_ms'] += (int)round($elapsed * 1000);
-    $totals[$name] = $stats;
-    rewind($handle);
-    ftruncate($handle, 0);
-    fwrite($handle, json_encode($totals));
-    fclose($handle);
-}

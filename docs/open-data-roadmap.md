@@ -1,6 +1,6 @@
 # Stellenbosch Weather open data and MCP roadmap
 
-**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. Phase 4 is included in version 1.1.0. Phases 5.1–5.2 are live. Phases 5.3–5.4 implement server tracking with a private secret and a scheduled worker.
+**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. Phase 4 is included in version 1.1.0. Phases 5.1–5.2 are live. Phases 5.3–5.4 are live in `cf2734e`. Phase 5.5 definitions were verified in GA4 on 27 December 2026.
 
 Make it easy for researchers, developers and AI assistants to find, understand
 and reuse station observations. A useful test question is “How much rain fell
@@ -234,12 +234,18 @@ automated checks and background polling from demand estimates.
 - [x] **5.4** Track API operations and MCP tool calls by channel, station,
   operation and outcome. Separate discovery, site traffic and external
   use. Avoid counting shared backend work twice.
-- [ ] **5.5** Register event-scoped dimensions and numeric metrics in GA4.
-  Check reporting by station, measurement, channel and feature.
-- [ ] **5.6** Build a Looker Studio dashboard showing adoption over time,
-  popular features, exports and success rates.
-- [ ] **5.7** Extend local aggregate counters for volume, latency, failures
-  and rate limits. Compare with GA4 to assess collection gaps.
+- [x] **5.5** Register [11 event-scoped dimensions and two metrics](analytics.md#ga4-custom-definitions)
+  and verify their parameter names, scopes and units in GA4 Admin.
+- [ ] Check populated reports by station, measurement, channel and feature
+  once GA4 processes new events.
+- [x] **5.6** Build the [two-page Data Studio dashboard](analytics.md#usage-dashboard)
+  for activity trends, feature use, exports and outcome percentages.
+  Verified standard GA4 data and both pages in viewer mode on 27 December 2026.
+- [x] **5.7** Extend [local operational counters](analytics.md#local-operational-counters)
+  for volume, latency, failures, rate limits and GA4 queue outcomes.
+  Covers all seven stations with a seven-day UTC reporting window.
+- [ ] Compare local queued counts with processed GA4 events
+  over matching dates to assess collection gaps.
 
 ### Frontend event definitions
 

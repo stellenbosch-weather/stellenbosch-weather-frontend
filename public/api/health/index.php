@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../app/cors.php';
 require_once __DIR__ . '/../../../app/database-connector.php';
+analytics_api('health');
 require_method(['GET', 'HEAD']);
 header('Content-Type: application/json');
 header('Cache-Control: no-store');

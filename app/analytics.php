@@ -1,12 +1,15 @@
 <?php
-require_once __DIR__ . '/paths.php';
+require_once __DIR__ . '/metrics.php';
 require_once __DIR__ . '/stations.php';
 
 // Only the cron worker reads the secret or contacts Google.
-function analytics_enabled() {
-    if (in_array($_SERVER['REQUEST_METHOD'], ['HEAD', 'OPTIONS'], true) ||
+function analytics_excluded() {
+    return in_array($_SERVER['REQUEST_METHOD'], ['HEAD', 'OPTIONS'], true) ||
         ($_SERVER['HTTP_DNT'] ?? '') === '1' || ($_SERVER['HTTP_SEC_GPC'] ?? '') === '1' ||
-        ($_SERVER['HTTP_X_WEATHER_MONITOR'] ?? '') === '1') return false;
+        ($_SERVER['HTTP_X_WEATHER_MONITOR'] ?? '') === '1';
+}
+
+function analytics_enabled() {
     try {
         $path = runtime_file('run', 'ga4.secret');
         return is_file($path) && (fileperms($path) & 0077) === 0 && filesize($path) > 0;
@@ -21,33 +24,24 @@ function analytics_site_request() {
         strpos($_SERVER['HTTP_REFERER'] ?? '', 'https://weather.sun.ac.za/') === 0;
 }
 
-function analytics_enqueue($name, $params, $failed = false) {
-    $code = http_response_code();
-    $status = $failed ? 'error' : 'success';
-    if ($code === 204) $status = 'no_data';
-    elseif ($code === 429) $status = 'rate_limited';
-    elseif ($code >= 500) $status = 'server_error';
-    elseif ($code >= 400) $status = 'client_error';
-    $params['request_status'] = $status;
-    $params['duration_ms'] = max(0, (int)round((microtime(true) - $_SERVER['REQUEST_TIME_FLOAT']) * 1000));
+function analytics_enqueue($name, $params) {
     $record = ['timestamp_micros' => (int)(microtime(true) * 1000000), 'name' => $name, 'params' => $params];
     $stream = @fopen(runtime_file('run', 'ga4.ndjson'), 'ab');
-    if (!$stream) return;
+    if (!$stream) return false;
     try {
         // Drop on contention or backlog. Never wait for the worker or fill the disk.
-        if (!flock($stream, LOCK_EX | LOCK_NB)) return;
+        if (!flock($stream, LOCK_EX | LOCK_NB)) return false;
         $line = json_encode($record, JSON_THROW_ON_ERROR) . "\n";
-        if (fstat($stream)['size'] + strlen($line) <= 131072) fwrite($stream, $line);
+        return fstat($stream)['size'] + strlen($line) <= 131072 && fwrite($stream, $line) === strlen($line);
     } finally {
         fclose($stream);
     }
 }
 
 // Never copy a request, arbitrary field name, search string, date or error into the queue.
-function analytics_dimensions($operation, $station, $input, $failed = false) {
+function analytics_dimensions($operation, $station, $input, $catalogue, $failed) {
     $params = [];
-    $catalogue = array_column(station_catalogue(), null, 'id');
-    if (!is_string($station) || !isset($catalogue[$station])) return $params;
+    if ($station === null) return $params;
     $params['station_id'] = $station;
     if (in_array($operation, ['analysis', 'get_weather_analysis'], true)) {
         $fields = [$input['field'] ?? null];
@@ -93,49 +87,71 @@ function analytics_dimensions($operation, $station, $input, $failed = false) {
     return $params;
 }
 
-function analytics_api($operation, &$archive = null) {
-    if (!analytics_enabled()) return;
-    $site = analytics_site_request();
-    if ($site && in_array($operation, ['current', 'forecast', 'moon', 'earth', 'stations'], true)) return;
-    register_shutdown_function(function () use ($operation, $site, &$archive) {
-        try {
-            $params = ['access_channel' => 'api', 'operation' => $operation,
-                'request_source' => $site ? 'website' : 'external'];
-            $station = null;
-            if (in_array($operation, ['current', 'history', 'summary', 'analysis'], true)) {
-                $station = $_GET['station'] ?? ($operation === 'analysis' ? null : 'sb');
+// Record one outcome at the public boundary, never in shared weather queries.
+function analytics_record($event, $params, $station, $input, $failed = false) {
+    $outcome = request_outcome(http_response_code(), $failed);
+    $ms = max(0, (int)round((microtime(true) - $_SERVER['REQUEST_TIME_FLOAT']) * 1000));
+    $catalogue = is_string($station) ? array_column(station_catalogue(), null, 'id') : [];
+    if (!is_string($station) || !isset($catalogue[$station])) {
+        $station = null;
+    }
+    $queue = 'excluded';
+    if ($event !== null && !analytics_excluded()) {
+        $queue = 'disabled';
+        if (analytics_enabled()) {
+            $queue = 'dropped';
+            try {
+                $params['request_status'] = $outcome;
+                $params['duration_ms'] = $ms;
+                $params += analytics_dimensions($params['operation'], $station, $input, $catalogue, $failed);
+                if (analytics_enqueue($event, $params)) $queue = 'queued';
+            } catch (Throwable $ignored) {
+                // A GA4 failure must still be visible in local totals.
             }
-            if ($operation === 'analysis' && in_array($_GET['format'] ?? 'json', ['csv', 'json'], true)) {
-                $params['export_format'] = $_GET['format'] ?? 'json';
-            }
-            if ($operation === 'download') {
-                $station = $archive === 'sb20102020' ? 'sb' : $archive;
-                $params['export_format'] = 'zip';
-            }
-            $params += analytics_dimensions($operation, $station, $_GET);
-            analytics_enqueue('weather_api_request', $params);
-        } catch (Throwable $ignored) {
-            // Analytics must not change the response, including streamed files.
         }
+    }
+    try {
+        record_metrics($params['access_channel'], $params['operation'], $station, $outcome, $ms, $queue);
+    } catch (Throwable $ignored) {
+        // Never change API responses or append diagnostics to downloads.
+    }
+}
+
+function analytics_api($operation, &$archive = null) {
+    register_shutdown_function(function () use ($operation, &$archive) {
+        $site = analytics_site_request();
+        $poll = $site && in_array($operation, ['current', 'forecast', 'moon', 'earth', 'stations'], true);
+        $event = $poll || $operation === 'health' ? null : 'weather_api_request';
+        $params = ['access_channel' => 'api', 'operation' => $operation,
+            'request_source' => $site ? 'website' : 'external'];
+        $station = null;
+        if (in_array($operation, ['current', 'history', 'summary', 'analysis'], true)) {
+            $station = $_GET['station'] ?? ($operation === 'analysis' ? null : 'sb');
+        }
+        if ($operation === 'analysis' && in_array($_GET['format'] ?? 'json', ['csv', 'json'], true)) {
+            $params['export_format'] = $_GET['format'] ?? 'json';
+        }
+        if ($operation === 'download') {
+            $station = $archive === 'sb20102020' ? 'sb' : $archive;
+            $params['export_format'] = 'zip';
+        }
+        analytics_record($event, $params, $station, $_GET);
     });
 }
 
 function analytics_mcp($metric, $args, $failed) {
-    if (!analytics_enabled() || in_array($metric, ['notification', 'ping'], true)) return;
-    try {
-        $discovery = in_array($metric, ['initialize', 'server/discover', 'tools/list'], true);
-        $params = ['access_channel' => 'mcp', 'operation' => $metric];
-        if ($metric === 'invalid') {
-            analytics_enqueue('weather_mcp_error', $params, true);
-        } elseif ($discovery) {
-            analytics_enqueue('weather_mcp_discovery', $params, $failed);
-        } else {
-            // mcp_dispatch assigns a tool label only after matching the server registry.
-            $station = $metric === 'get_current_weather' ? 'sb' : ($args['station_id'] ?? null);
-            $params += analytics_dimensions($metric, $station, $args, $failed);
-            analytics_enqueue('weather_mcp_tool', $params, $failed);
-        }
-    } catch (Throwable $ignored) {
-        // Existing local counters remain independent of GA.
+    $params = ['access_channel' => 'mcp', 'operation' => $metric];
+    $station = null;
+    if (in_array($metric, ['notification', 'ping'], true)) {
+        $event = null;
+    } elseif ($metric === 'invalid') {
+        $event = 'weather_mcp_error';
+    } elseif (in_array($metric, ['initialize', 'server/discover', 'tools/list'], true)) {
+        $event = 'weather_mcp_discovery';
+    } else {
+        // mcp_dispatch only assigns names from the tool registry.
+        $event = 'weather_mcp_tool';
+        $station = $metric === 'get_current_weather' ? 'sb' : ($args['station_id'] ?? null);
     }
+    analytics_record($event, $params, $station, $args, $failed);
 }

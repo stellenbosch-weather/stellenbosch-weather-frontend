@@ -83,7 +83,8 @@ curl -fsS https://weather.sun.ac.za/mcp/ \
 
 Private `var/cache/mcp-metrics-0.json` through `mcp-metrics-6.json` hold
 best-effort daily UTC counts by operation, error counts and total elapsed
-milliseconds. Divide total_ms by calls for mean latency. Files rotate by
+milliseconds. See the [local usage report](analytics.md#local-operational-counters)
+for station breakdowns, latency, rate limits and GA4 queue counts. Files rotate by
 weekday on the next request. Busy locks can skip samples. No request bodies,
 arguments, client IDs or addresses are stored in these counters. Existing
 server access logs and API rate counters follow their own policies.

@@ -11,7 +11,6 @@ require_once __DIR__ . '/../../app/mcp.php';
 date_default_timezone_set('Africa/Johannesburg');
 header('Cache-Control: no-store');
 header('Content-Type: application/json; charset=utf-8');
-$started = microtime(true);
 $metric = 'invalid';
 $id = null;
 try {
@@ -41,8 +40,3 @@ try {
 if ($reply !== null) echo json_encode($reply, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 $failed = isset($reply['error']) || !empty($reply['result']->isError);
 analytics_mcp($metric, (array)($request->params->arguments ?? []), $failed);
-try {
-    mcp_metric($metric, $failed, microtime(true) - $started);
-} catch (Throwable $e) {
-    log_failure($e);
-}
