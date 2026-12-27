@@ -1,6 +1,7 @@
 """Check the isolated site's private event queue, never the user's GA property."""
 import fcntl
 import json
+import os
 import urllib.error
 import urllib.request
 
@@ -31,7 +32,7 @@ def enable(site, base, request):
     queue.unlink()
     request('stations/', 200)
     assert len(queue.read_text().splitlines()) == 1
-    request('analysis/?station=sb&field=fixture-private&metric=fixture-private', 400)
+    request('summary/?station=sb&fields=fixture-private&interval=fixture-private', 400)
     req = urllib.request.Request(base + '/api/history/?start=0&end=700000',
                                  headers={'Referer': 'https://weather.sun.ac.za/fixture-private'})
     try:
@@ -52,18 +53,20 @@ def verify(site):
         return [e['params'] for e in events if e['name'] == name]
     api = group('weather_api_request')
     tools = group('weather_mcp_tool')
-    assert {p['operation'] for p in api} == set('analysis current download earth forecast history moon stations summary'.split())
+    assert {p['operation'] for p in api} == set('current download earth forecast history moon stations summary'.split())
     assert any(p['request_source'] == 'website' and p['operation'] == 'history' for p in api)
     assert any(p.get('export_format') == 'zip' and p.get('station_id') == 'mm' for p in api)
     assert any(p['request_status'] == 'no_data' for p in api)
     assert any(p['request_status'] == 'server_error' for p in api)
     assert any(p['request_status'] == 'error' for p in tools)
-    assert len({p['operation'] for p in tools}) == 7
+    assert len({p['operation'] for p in tools}) == 6
     for channel in (api, tools):
         assert {p.get('station_id') for p in channel if p['request_status'] == 'success'} >= {
             'sb', 'mm', 'mr', 'dc', 'ee', 'rm', 'elsenburg'}
-        assert any(p.get('analysis_type') == 'solar_energy' and p['measurement'] == 'SunWM_Avg'
-                   and p['period_count'] == 2 and p['history_range'] == 'day' for p in channel)
-    assert len(group('weather_mcp_discovery')) == 3
+        assert any(p.get('aggregation') and p.get('measurement') and p.get('history_range') for p in channel)
+    expected = ['initialize', 'server/discover', 'tools/list']
+    if os.getenv('MCP_CLIENT_PYTHON'):
+        expected.extend(['initialize', 'tools/list'])
+    assert [p['operation'] for p in group('weather_mcp_discovery')] == expected
     assert group('weather_mcp_error')
     print('GA4 queue, filtering, API and MCP events verified for all seven stations.')

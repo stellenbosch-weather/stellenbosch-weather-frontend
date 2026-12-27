@@ -43,14 +43,7 @@ function analytics_dimensions($operation, $station, $input, $catalogue, $failed)
     $params = [];
     if ($station === null) return $params;
     $params['station_id'] = $station;
-    if (in_array($operation, ['analysis', 'get_weather_analysis'], true)) {
-        $fields = [$input['field'] ?? null];
-        $metric = $input['metric'] ?? 'observed';
-        if (in_array($metric, ['observed', 'solar_energy', 'growing_degree_days'], true)) {
-            $params['analysis_type'] = $metric;
-        }
-        $params['period_count'] = isset($input['compare_start']) ? 2 : 1;
-    } elseif (in_array($operation, ['history', 'summary', 'get_weather_history', 'get_weather_summary'], true)) {
+    if (in_array($operation, ['history', 'summary', 'get_weather_history', 'get_weather_summary'], true)) {
         $fields = $input['fields'] ?? [];
         if (is_string($fields)) $fields = explode(',', $fields, 7);
         if (in_array($operation, ['summary', 'get_weather_summary'], true)) {
@@ -64,9 +57,7 @@ function analytics_dimensions($operation, $station, $input, $catalogue, $failed)
     }
     // Interpret only validated bounds. MCP also supports offset timestamps.
     if (!$failed && http_response_code() === 200 && isset($input['start'], $input['end'])) {
-        if (in_array($operation, ['analysis', 'get_weather_analysis'], true)) {
-            $seconds = strtotime($input['end']) - strtotime($input['start']) + 86400;
-        } elseif (in_array($operation, ['get_weather_summary', 'get_weather_history'], true)) {
+        if (in_array($operation, ['get_weather_summary', 'get_weather_history'], true)) {
             $seconds = mcp_bound($input['end'], true) - mcp_bound($input['start'], false);
         } else {
             $seconds = (int)$input['end'] - (int)$input['start'];
@@ -125,11 +116,8 @@ function analytics_api($operation, &$archive = null) {
         $params = ['access_channel' => 'api', 'operation' => $operation,
             'request_source' => $site ? 'website' : 'external'];
         $station = null;
-        if (in_array($operation, ['current', 'history', 'summary', 'analysis'], true)) {
-            $station = $_GET['station'] ?? ($operation === 'analysis' ? null : 'sb');
-        }
-        if ($operation === 'analysis' && in_array($_GET['format'] ?? 'json', ['csv', 'json'], true)) {
-            $params['export_format'] = $_GET['format'] ?? 'json';
+        if (in_array($operation, ['current', 'history', 'summary'], true)) {
+            $station = $_GET['station'] ?? 'sb';
         }
         if ($operation === 'download') {
             $station = $archive === 'sb20102020' ? 'sb' : $archive;

@@ -68,7 +68,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <h1>Weather data and API</h1>
 <p>Explore seven stations in and around Stellenbosch, South Africa.</p></header>
 <main>
-<nav aria-label="On this page"><a href="#observations">Read observations</a><a href="#analysis">Summaries</a><a href="#compare">Compare periods</a><a href="#stations">Stations and fields</a>
+<nav aria-label="On this page"><a href="#observations">Read observations</a><a href="#analysis">Summaries</a><a href="#stations">Stations and fields</a>
 <a href="#mcp">Connect an AI assistant</a><a href="#exports">Bulk downloads</a><a href="/api/openapi.json">OpenAPI JSON</a></nav>
 <section id="observations">
 <h2>Read Sonbesie observations</h2>
@@ -101,6 +101,7 @@ for units and <code>data_source</code> for cache status. Times ending in Z use U
 </section>
 <section id="analysis">
 <h2>History and summaries for all seven stations</h2>
+<p>For comparisons and derived metrics, retrieve each period separately and calculate results locally. Check coverage and units first.</p>
 <p>Choose a <a href="#stations">station ID and fields</a>. Adding <code>station</code> or
 <code>fields</code> to history switches from the original array to an object containing
 station metadata, units, quality notes and a <code>data</code> array. Supply both Unix
@@ -137,39 +138,6 @@ Cached summaries may be one minute old for recent data or 15 minutes for older p
 <p>Station queries allow 60 requests per minute per client address bucket, two concurrent
 database reads, 11,000 rows and 4 MiB of data per response. Shorten the range on 413 or
 timeout. Respect <code>Retry-After</code> on 429 or 503.</p>
-</section>
-<section id="compare">
-<h2>Compare periods and find extremes</h2>
-<p>Call <code>GET /api/analysis/</code>.
-Choose one <code>station</code> and one <code>field</code> marked “min mean max” or “sum”.
-Supply <code>start</code> and <code>end</code> as inclusive YYYY-MM-DD dates in SAST.
-Add <code>compare_start</code> and <code>compare_end</code> for a second period.
-Each period allows 366 days. Use whole months for Elsenburg before May 2012
-and keep monthly and daily records separate.</p>
-<pre><code>curl -fsS 'https://weather.sun.ac.za/api/analysis/?station=mm&amp;field=tempout&amp;start=2009-06-01&amp;end=2009-06-30&amp;compare_start=2010-06-01&amp;compare_end=2010-06-30'</code></pre>
-<p>JSON is the default. Add <code>format=csv</code> for one row per period, including units,
-station warnings and coverage. This export contains statistics only. Raw bulk data
-remain on the <a href="/download/">download page</a>.</p>
-<h3>Choose a metric</h3>
-<ul>
-<li><code>observed</code> (default) reports the sample-weighted mean and the smallest and
-largest recorded values. Sum fields report the total and lowest and highest daily sums.
-Dates show the first occurrence of ties. A monthly extreme refers to the month-end record.
-Changing sample intervals can affect the mean.</li>
-<li><code>solar_energy</code> requires Sonbesie <code>SunWM_Avg</code>. Divide the sum
-of signed one-minute irradiance averages in W/m² by 60,000 to obtain kWh/m².
-This is incident energy per area. Panel efficiency and output are outside this calculation.</li>
-<li><code>growing_degree_days</code> requires Sonbesie <code>AirTC_Avg</code> and an
-explicit <code>base_c</code> between −50 and 60 °C. For each day average the highest and lowest
-minute temperatures, subtract the base and replace negative results with zero.
-Sum the daily values without an upper cutoff. The appropriate base depends on the crop.</li>
-</ul>
-<p>Both derived metrics require all 1,440 readings per day and report extremes of daily
-totals. Time labels determine the local day. No missing readings are interpolated.
-The <code>first_incomplete_date</code> identifies the first day or month-end with a known gap.
-The <code>difference</code> is the second value minus the first. It is null if coverage
-is unknown or incomplete or if totals span unequal lengths. Duplicate timestamps
-suppress statistics. Check the station notes for sensor limitations even at full coverage.</p>
 </section>
 <section id="stations">
 <h2>Stations and fields</h2>
@@ -234,8 +202,6 @@ minutes, any gaps and a link to the readings.</p>
 <code>get_station_information</code> for site conditions and <code>list_measurements</code>
 for field names and units.</li>
 <li>Use <code>get_current_weather</code> for Sonbesie. Check the reading time and stale flag.</li>
-<li>Use <code>get_weather_analysis</code> with <code>station_id</code>, <code>field</code>
-and whole local dates to <a href="#compare">compare periods and calculate derived metrics</a>.</li>
 <li>For any of the seven stations use <code>get_weather_history</code> for up to 240 records
 or <code>get_weather_summary</code> for up to 120 periods. Select one to six fields.
 For large results, shorten the range or group by a longer interval.</li>

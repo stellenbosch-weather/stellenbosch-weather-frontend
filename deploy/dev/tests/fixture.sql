@@ -50,14 +50,3 @@ FROM (
     SELECT seq, TIMESTAMPADD(MINUTE, seq, '2023-01-01 00:00:00') AS stamp
     FROM seq_0_to_525599
 ) AS samples;
-
--- Two full SAST days with distinct means, extrema and irradiation.
-ALTER TABLE SB_TMin ADD SunWM_Avg DOUBLE NULL INVISIBLE;
-INSERT INTO SB_TMin (Date, Time, TimeStamp, Record, AirTC_Avg, Rain_1_Tot, SunWM_Avg)
-SELECT DATE(stamp), TIME(stamp), stamp, seq,
-       IF(seq < 1440, IF(seq = 0, 4, 20), 8), 0,
-       IF(HOUR(stamp) BETWEEN 6 AND 17, IF(seq < 1440, 500, 250), 0)
-FROM (
-    SELECT seq, TIMESTAMPADD(MINUTE, seq, '2022-02-01 00:00:00') AS stamp
-    FROM seq_0_to_2879
-) AS analysis_fixture;

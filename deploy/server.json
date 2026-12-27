@@ -3,7 +3,7 @@
   "name": "za.ac.sun.weather/stellenbosch-weather",
   "title": "Stellenbosch Weather",
   "description": "Read current Sonbesie weather and historical observations from seven Western Cape stations.",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "websiteUrl": "https://weather.sun.ac.za/api/#mcp",
   "remotes": [
     {

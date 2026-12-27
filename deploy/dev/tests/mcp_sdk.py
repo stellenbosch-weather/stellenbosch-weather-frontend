@@ -11,7 +11,7 @@ async def smoke(endpoint):
         async with ClientSession(reader, writer) as client:
             hello = await client.initialize()
             assert hello.serverInfo.name == 'stellenbosch-weather'
-            assert len((await client.list_tools()).tools) == 7
+            assert len((await client.list_tools()).tools) == 6
             stations = await client.call_tool('list_stations', {'year': 2009, 'measurement': 'temperature'})
             assert {s['id'] for s in stations.structuredContent['stations']} == {'mm', 'elsenburg'}
             historical = await client.call_tool('get_weather_history', {
@@ -31,11 +31,7 @@ async def smoke(endpoint):
                 'end': '2026-09-30', 'interval': 'monthly'})
             rain = result.structuredContent['data'][0]['values']['Rain_1_Tot']
             assert rain['complete'] and rain['sum'] == 0
-            analysis = await client.call_tool('get_weather_analysis', {
-                'station_id': 'sb', 'field': 'AirTC_Avg', 'metric': 'growing_degree_days',
-                'base_c': 10, 'start': '2024-02-01', 'end': '2024-02-29'})
-            assert analysis.structuredContent['periods'][0]['value'] == 58
-            print('Official MCP SDK passed all seven tools with protocol', hello.protocolVersion)
+            print('Official MCP SDK passed all six tools with protocol', hello.protocolVersion)
 
 
 asyncio.run(smoke(sys.argv[1]))

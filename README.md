@@ -83,14 +83,11 @@ the original successful export. The PHP 7.3 image now runs the full API
 suite below, including ZIP and GD. Production code hashes matched the checkout
 before the local fix. The production FPM error log requires administrator access.
 
-## Period analysis
-
-The `/api/analysis/` endpoint and
-MCP `get_weather_analysis` share [one implementation](app/analysis.php).
-See [methods and validation](docs/analysis.md) for input requirements,
-aggregation rules and missing data behaviour.
-
 ## Station observations
+
+Version 2.0.0 removes the period analysis endpoint and MCP tool. For each
+period, fetch readings from `/api/history/` or aggregates from `/api/summary/`.
+Check units, coverage and missing values before calculating differences locally.
 
 The [API guide](public/api/index.php) and [OpenAPI specification](public/api/openapi.json)
 describe history and summaries. Station definitions and permitted statistics

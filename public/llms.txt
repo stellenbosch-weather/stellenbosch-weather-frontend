@@ -3,12 +3,11 @@
 > Seven weather stations in the Western Cape, South Africa. All seven stations serve JSON history and summaries. Only Sonbesie serves current conditions. Check station access, dates, units and quality notes before analysis.
 
 ## Data
-- [Period comparisons, observed extremes, solar energy and growing degree days](https://weather.sun.ac.za/api/#compare)
 - [API guide and measurement dictionary](https://weather.sun.ac.za/api/)
 - [Station catalogue](https://weather.sun.ac.za/api/stations/)
 - [OpenAPI specification](https://weather.sun.ac.za/api/openapi.json)
 - [Station data downloads and terms](https://weather.sun.ac.za/download/)
 
 ## MCP
-- [Setup and seven read-only tools](https://weather.sun.ac.za/api/#mcp)
+- [Setup and six read-only tools](https://weather.sun.ac.za/api/#mcp)
 - [Streamable HTTP endpoint](https://weather.sun.ac.za/mcp/) for MCP POST requests

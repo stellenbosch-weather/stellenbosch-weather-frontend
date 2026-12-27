@@ -6,6 +6,7 @@ from pathlib import Path
 
 api = Path('public/api')
 spec = json.loads((api / 'openapi.json').read_text())
+assert "/analysis/" not in spec["paths"] and not (api / "analysis/index.php").exists()
 schemas = spec['components']['schemas']
 page = subprocess.check_output(['php', 'public/api/index.php'], text=True)
 graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page).group(1))

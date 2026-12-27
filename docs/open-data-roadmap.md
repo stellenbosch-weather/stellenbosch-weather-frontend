@@ -1,6 +1,6 @@
 # Stellenbosch Weather open data and MCP roadmap
 
-**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. Phase 4 is included in version 1.1.0. Phases 5.1–5.2 are live. Phases 5.3–5.4 are live in `cf2734e`. Phase 5.5 definitions were verified in GA4 on 27 December 2026.
+**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. Version 2.0.0 retires the Phase 4 calculations. Phases 5.1–5.2 are live. Phases 5.3–5.4 are live in `cf2734e`. Phase 5.5 definitions were verified in GA4 on 27 December 2026.
 
 Make it easy for researchers, developers and AI assistants to find, understand
 and reuse station observations. A useful test question is “How much rain fell
@@ -199,12 +199,8 @@ was published after domain verification.
 ## Phase 4 — Expand based on demand
 
 - [x] Review usage, feedback, data quality and serving cost.
-- [x] Implement period comparisons and observed extremes for all seven
-  stations. Add compact JSON and CSV reports.
-- [x] Add solar energy and growing degree days for Sonbesie, with explicit
-  assumptions and independent checks. See [analysis methods](analysis.md).
-- [x] Expose the same results through [HTTP](../public/api/analysis/index.php)
-  and MCP `get_weather_analysis`. Update the guide, schemas and tests.
+- [x] Keep history and summaries available for all seven stations. Clients
+  calculate period comparisons, solar energy and growing degree days locally.
 - [ ] Revisit priorities once there is usage beyond launch checks. Review
   any requests for additional sensor mappings or forecast tools.
 
@@ -212,10 +208,6 @@ The first review on 27 December found no open GitHub issues. Aggregate
 production counters showed 10 summaries (232 ms total) and 8 history calls
 (82 ms total), matching the launch checks. They do not establish user demand.
 The whole server cache occupied 4.3 MiB. No billing data was available.
-The first additions address the comparison, climate and solar questions
-already identified in this roadmap. No new scheduled work or external API
-requests are required. Before releasing the 1.1.0 registry update verify
-the analysis routes and seventh MCP tool against the deployed site.
 
 ## Phase 5 — Measure demand across the website, API and MCP
 

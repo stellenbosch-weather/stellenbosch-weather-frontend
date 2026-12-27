@@ -3,14 +3,12 @@
 Configure a remote MCP connection with Streamable HTTP, no authentication
 and the URL `https://weather.sun.ac.za/mcp/` after deployment. Include the
 trailing slash so Apache does not redirect a POST. The [website guide](../public/api/index.php)
-includes a September rainfall example. The endpoint provides seven read-only
+includes a September rainfall example. The endpoint provides six read-only
 tools. All stations have history and summaries. Only Sonbesie has live data.
 
-Version 1.1.0 adds `get_weather_analysis`. For example, specify station_id
-`sb`, field `AirTC_Avg`, metric `growing_degree_days`, base_c `10` and
-start and end `2026-09-16`. Use ISO dates without times. The optional
-compare_start and compare_end select a second period at the same station.
-See [analysis methods](analysis.md) for validation and quality rules.
+Version 2.0.0 removes `get_weather_analysis`. Refresh the tool list and use
+`get_weather_history` or `get_weather_summary` for each period. Calculate
+derived metrics locally and report the method, units and data coverage.
 
 ## Implementation
 
@@ -62,7 +60,7 @@ M&M in 2009. The SDK fixture test assumes those data and should stay local.
    MCP-Protocol-Version, Mcp-Method and Mcp-Name headers. Run the following
    discovery check from outside the host. Expect a result with tools capability.
    GET returning 405 is intentional.
-3. In a fresh remote client list the seven tools, look up M&M temperature
+3. In a fresh remote client list the six tools, look up M&M temperature
    fields in 2009 and compare a monthly Sonbesie summary with its source link.
    Check the quality warning on R-M, and the transition between Elsenburg
    monthly and daily data. Do not assume production rainfall matches test data.

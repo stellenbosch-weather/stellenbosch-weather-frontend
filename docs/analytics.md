@@ -23,8 +23,7 @@ the current page. Reset filters to recover the full view.
   station does not establish zero use. General page views and setup events
   carry no station ID and disappear when a specific station is selected.
 - The second page shows page views by path and device, all event names,
-  measurements, analysis methods and export formats. For frontend export
-  intent, filter Access channel to web. Use api for server responses.
+  measurements and export formats. Analysis methods apply to historical events only.
 - At the initial check on 27 December 2026, the connector returned page
   views and other standard GA4 events. Custom events had no report rows yet.
   Recheck All recorded events with filters reset before interpreting empty
@@ -35,7 +34,7 @@ the current page. Reset filters to recover the full view.
 
 | Event | What to count |
 | --- | --- |
-| `weather_api_request` | One request to current, history, summary, analysis, stations, download, forecast, moon or earth. Filter `request_source=external` for estimated outside use. |
+| `weather_api_request` | One request to current, history, summary, stations, download, forecast, moon or earth. Filter `request_source=external` for estimated outside use. |
 | `weather_mcp_tool` | One recognized tool invocation. Filter `request_status=success` to rank completed calls. |
 | `weather_mcp_discovery` | Initialization, server discovery and tool listings. A listing alone does not show data use. |
 | `weather_mcp_error` | Requests rejected before dispatch to a recognized tool or discovery method. No caller-supplied method names are recorded. |
@@ -44,8 +43,8 @@ Group event counts by `access_channel` (api or mcp), `operation`, `station_id`
 and `request_status`. Outcomes include success, no_data (HTTP 204), client_error,
 rate_limited, server_error and error (including MCP tool errors with HTTP 200).
 Where applicable, inspect `measurement` (one catalogue key or multiple),
-`aggregation`, `analysis_type`, `history_range` (first period, bucketed),
-`period_count`, `export_format` and `duration_ms`. See the registered fields below. Some calls, such as listing stations, have no station ID.
+`aggregation`, `history_range` (bucketed), `export_format` and `duration_ms`.
+Some calls, such as listing stations, have no station ID.
 
 Use event counts for demand. A single synthetic client ID represents the
 server, so GA user, session, location and engagement reports cannot measure
@@ -79,11 +78,11 @@ events in the same selection. Exclude frontend events from that denominator.
 | Weather measurement | `measurement` | Dimension |
 | Weather aggregation | `aggregation` | Dimension |
 | Weather history range | `history_range` | Dimension |
-| Weather analysis type | `analysis_type` | Dimension |
+| Weather analysis type (historical) | `analysis_type` | Dimension |
 | Weather export format | `export_format` | Dimension |
 | Weather graph source | `graph_source` | Dimension |
 | Weather request duration | `duration_ms` | Milliseconds |
-| Weather analysis periods | `period_count` | Standard |
+| Weather analysis periods (historical) | `period_count` | Standard |
 
 ## Local operational counters
 
@@ -102,8 +101,7 @@ The default report combines today and the six preceding UTC days by channel
 and operation. Use `--daily` for individual dates. The station report is a
 subset with known catalogue IDs. Requests without a station, including
 discovery and requests rejected before dispatch, stay in operation totals.
-One MCP tool call or API analysis counts once even when it reads several
-periods. A rate limit before MCP dispatch appears under `invalid`.
+Each MCP tool call counts once. A rate limit before MCP dispatch appears under `invalid`.
 
 - `calls` counts requests at the instrumented PHP handlers, including site
   polling, health checks, HEAD, monitors, pings and notifications. Preflight

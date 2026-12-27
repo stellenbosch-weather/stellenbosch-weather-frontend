@@ -84,10 +84,6 @@ with tempfile.TemporaryDirectory() as folder:
             # Isolate the rate budget of the two test suites.
             for counter in cache.glob('reads-*.count'):
                 counter.unlink()
-            from analysis_api import check_analysis
-            check_analysis(request)
-            for counter in cache.glob('reads-*.count'):
-                counter.unlink()
             from observations import check_observations
             check_observations(request, base, site, env)
         assert json.loads(request('health/', 503))['status'] == 'critical'
