@@ -37,9 +37,8 @@ background-position: center top; background-image: url('/assets/jonkershoek-moun
     </div>
 </div>
 
-<nav class="navbar navbar-expand-sm bg-body-tertiary">
+<nav aria-label="Site" class="navbar navbar-expand-lg bg-body-tertiary">
     <div class="container-fluid">
-        <!--        <a class="navbar-brand" href="#">Stellenbosch Weather</a>-->
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent"
                 aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
@@ -53,26 +52,28 @@ background-position: center top; background-image: url('/assets/jonkershoek-moun
                     <a class="nav-link" href="/forecasts/">Forecasts</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link active" href="/graphs/">Graphs</a>
+                    <a class="nav-link active" aria-current="page" href="/graphs/">Graphs</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/analysis/">Analyse</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link" href="/download/">Download</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" target="_blank"
+                    <a class="nav-link" target="_blank" rel="noopener"
                        href="http://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall">Rainfall</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/api/">Data API</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link" href="/about/">About</a>
                 </li>
             </ul>
-            <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
-                <li class="nav-item">
-                    <a class="nav-link" href="#">
-                        Location: 33&deg;55'42&quot; S, 18&deg;51'55&quot; E, Elevation: 119m
-                    </a>
-                </li>
-            </ul>
+            <span class="navbar-text ms-auto">
+                Location: 33&deg;55'42&quot; S, 18&deg;51'55&quot; E, Elevation: 119m
+            </span>
         </div>
     </div>
 </nav>

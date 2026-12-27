@@ -56,7 +56,17 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <script type="application/ld+json"><?= json_encode(['@context' => 'https://schema.org', '@graph' => $datasets], JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) ?></script>
 </head>
 <body>
-<header><nav aria-label="Site"><a href="/">Stellenbosch Weather</a><a href="/download/">Download data</a></nav>
+<header>
+<nav aria-label="Site">
+    <a href="/">Home</a>
+    <a href="/forecasts/">Forecasts</a>
+    <a href="/graphs/">Graphs</a>
+    <a href="/analysis/">Analyse</a>
+    <a href="/download/">Download</a>
+    <a href="http://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall" target="_blank" rel="noopener">Rainfall</a>
+    <a href="/api/" aria-current="page">Data API</a>
+    <a href="/about/">About</a>
+</nav>
 <h1>Weather data and API</h1>
 <p>Explore seven stations in and around Stellenbosch, South Africa.</p></header>
 <main>

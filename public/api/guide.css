@@ -5,7 +5,8 @@ header {
     padding: 1.4rem max(5%, (100% - 54rem)/2) 2.3rem;
 }
 nav { display: flex; gap: .5rem 1.5rem; flex-wrap: wrap; font-weight: 600 }
-header nav { justify-content: space-between }
+header nav a { text-decoration: none }
+header nav a:hover, header nav a[aria-current="page"] { text-decoration: underline }
 a { color: #006578; text-underline-offset: .2em }
 header a { color: inherit }
 h1, h2, h3 { line-height: 1.25; margin-bottom: .5rem }
