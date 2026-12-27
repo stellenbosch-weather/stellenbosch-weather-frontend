@@ -1,6 +1,6 @@
 # Stellenbosch Weather open data and MCP roadmap
 
-**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. Version 2.0.0 retires the Phase 4 calculations. Phases 5.1–5.2 are live. Phases 5.3–5.4 are live in `cf2734e`. Phase 5.5 definitions were verified in GA4 on 27 December 2026.
+**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. HTTP API and MCP version 1.0.0 retire the Phase 4 calculations. Phases 5.1–5.2 are live. Phases 5.3–5.4 are live in `cf2734e`. Phase 5.5 definitions were verified in GA4 on 27 December 2026.
 
 Make it easy for researchers, developers and AI assistants to find, understand
 and reuse station observations. A useful test question is “How much rain fell

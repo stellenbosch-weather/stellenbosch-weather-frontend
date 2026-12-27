@@ -85,7 +85,7 @@ before the local fix. The production FPM error log requires administrator access
 
 ## Station observations
 
-Version 2.0.0 removes the period analysis endpoint and MCP tool. For each
+HTTP API and MCP version 1.0.0 provide observations and summaries. For each
 period, fetch readings from `/api/history/` or aggregates from `/api/summary/`.
 Check units, coverage and missing values before calculating differences locally.
 

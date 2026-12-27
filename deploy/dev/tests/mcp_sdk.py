@@ -11,6 +11,7 @@ async def smoke(endpoint):
         async with ClientSession(reader, writer) as client:
             hello = await client.initialize()
             assert hello.serverInfo.name == 'stellenbosch-weather'
+            assert hello.serverInfo.version == '1.0.0'
             assert len((await client.list_tools()).tools) == 6
             stations = await client.call_tool('list_stations', {'year': 2009, 'measurement': 'temperature'})
             assert {s['id'] for s in stations.structuredContent['stations']} == {'mm', 'elsenburg'}

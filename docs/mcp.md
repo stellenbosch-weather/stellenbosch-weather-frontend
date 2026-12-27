@@ -6,7 +6,8 @@ trailing slash so Apache does not redirect a POST. The [website guide](../public
 includes a September rainfall example. The endpoint provides six read-only
 tools. All stations have history and summaries. Only Sonbesie has live data.
 
-Version 2.0.0 removes `get_weather_analysis`. Refresh the tool list and use
+The server is back on version 1.0.0. Clients that used `get_weather_analysis`
+in 1.1.0 should refresh the tool list and use
 `get_weather_history` or `get_weather_summary` for each period. Calculate
 derived metrics locally and report the method, units and data coverage.
 
