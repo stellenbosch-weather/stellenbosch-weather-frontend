@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Stellenbosch Weather data API",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "History and summaries for seven stations, Sonbesie current conditions, archives and external forecasts. Raw readings are strings or null."
   },
   "servers": [
@@ -301,6 +301,135 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SummarySeries"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/analysis/": {
+      "get": {
+        "operationId": "getWeatherAnalysis",
+        "summary": "Analyse one or compare two periods at the same station",
+        "description": "Inclusive SAST dates up to 366 days per period. Supply both comparison dates or neither. Use whole months for early Elsenburg. Solar energy requires sb SunWM_Avg and growing degree days require sb AirTC_Avg. Derived totals require full coverage.",
+        "parameters": [
+          {
+            "name": "station",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sb",
+                "mm",
+                "ee",
+                "mr",
+                "dc",
+                "rm",
+                "elsenburg"
+              ]
+            }
+          },
+          {
+            "name": "field",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "One exact field with sum or min_mean_max statistics."
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "compare_start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "compare_end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "metric",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "observed",
+                "growing_degree_days",
+                "solar_energy"
+              ],
+              "default": "observed"
+            }
+          },
+          {
+            "name": "base_c",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "minimum": -50,
+              "maximum": 60,
+              "description": "Required only for growing_degree_days."
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv",
+                "json"
+              ],
+              "default": "json"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Period statistics with coverage and station warnings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -1054,6 +1183,183 @@
           "age_seconds_at_generation",
           "interval",
           "data"
+        ]
+      },
+      "AnalysisPeriod": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "valid": {
+            "type": "integer"
+          },
+          "expected": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "coverage_percent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "complete": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "duplicates": {
+            "type": "integer"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "first_incomplete_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "First local date or month-end known to have incomplete coverage. Null when none is established."
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "generated_at",
+          "valid",
+          "expected",
+          "coverage_percent",
+          "complete",
+          "duplicates",
+          "value",
+          "min",
+          "min_date",
+          "max",
+          "max_date",
+          "first_incomplete_date"
+        ]
+      },
+      "Analysis": {
+        "type": "object",
+        "properties": {
+          "station": {
+            "$ref": "#/components/schemas/Station"
+          },
+          "field": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "observed",
+              "growing_degree_days",
+              "solar_energy"
+            ],
+            "default": "observed"
+          },
+          "base_c": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "method": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "cadence": {
+            "type": "string"
+          },
+          "periods": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/AnalysisPeriod"
+            }
+          },
+          "difference": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Second value minus first when comparable and complete."
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "station",
+          "field",
+          "metric",
+          "base_c",
+          "method",
+          "unit",
+          "timezone",
+          "cadence",
+          "periods",
+          "difference",
+          "warning",
+          "source"
         ]
       }
     },

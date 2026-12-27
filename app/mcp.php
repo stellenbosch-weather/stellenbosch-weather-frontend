@@ -3,7 +3,7 @@ require_once __DIR__ . '/mcp-tools.php';
 
 const MCP_MODERN = '2026-07-28';
 const MCP_LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
-const MCP_INFO = ['name' => 'stellenbosch-weather', 'version' => '1.0.0',
+const MCP_INFO = ['name' => 'stellenbosch-weather', 'version' => '1.1.0',
     'websiteUrl' => WEATHER_URL . '/api/#mcp'];
 const MCP_INSTRUCTIONS = 'Discover stations first. Keep stations separate, quote the source, report coverage and quality warnings. Missing rain is unknown. Only Sonbesie is live. Bulk downloads require the user to visit https://weather.sun.ac.za/download/.';
 

@@ -61,7 +61,7 @@ def check_mcp(base, cache, request):
     assert post('resources/list', modern=True, status=404)['error']['code'] == -32601
     assert post('tools/call', {'name': 'download'})['error']['code'] == -32602
     tools = {item['name']: item for item in post('tools/list', modern=True)['result']['tools']}
-    assert len(tools) == 6 and all(item['annotations']['readOnlyHint'] for item in tools.values())
+    assert len(tools) == 7 and all(item['annotations']['readOnlyHint'] for item in tools.values())
 
     def call(name, args, error=False):
         result = post('tools/call', {'name': name, 'arguments': args}, modern=True)['result']
@@ -104,6 +104,15 @@ def check_mcp(base, cache, request):
         call('get_weather_summary', dict(missing, **extra), True)
     call('get_weather_history', dict(station_id='sb', fields=['Rain_1_Tot'],
                                      start='2024-02-01', end='2024-02-01'), True)
+    for counter in cache.glob('reads-*.count'):
+        counter.unlink()
+    analysis = dict(station_id='sb', field='SunWM_Avg', metric='solar_energy',
+                    start='2022-02-01', end='2022-02-01', compare_start='2022-02-02', compare_end='2022-02-02')
+    result = call('get_weather_analysis', analysis)
+    assert result['difference'] == -3
+    assert result == json.loads(request('analysis/?' + urlsplit(result['source']).query, 200))
+    call('get_weather_analysis', dict(analysis, station_id='dc'), True)
+    call('get_weather_analysis', dict(analysis, format='csv'), True)
     metrics = ''.join(p.read_text() for p in cache.glob('mcp-metrics-*'))
     assert 'get_weather_history' in metrics and 'test-1' not in metrics and '127.0.0.1' not in metrics
     print('Stateless MCP transport and seven-station API parity passed.')

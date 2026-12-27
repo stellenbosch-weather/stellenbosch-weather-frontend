@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'">
+<title>Compare weather records · Stellenbosch Weather</title>
+<link rel="stylesheet" href="/api/guide.css">
+<link rel="stylesheet" href="/analysis/analysis.css">
+<script defer src="/analysis/analysis.js"></script>
+</head>
+<body>
+<header>
+<nav aria-label="Site"><a href="/">Stellenbosch Weather</a><a href="/api/#compare">Methods and API</a></nav>
+<h1>Compare weather records</h1>
+<p>Find observed highs and lows or compare two periods at the same station.</p>
+</header>
+<main>
+<noscript>Enable JavaScript for this form or use the <a href="/api/#compare">analysis API</a>.</noscript>
+<form id="analysis" hidden>
+<div class="grid">
+<label>Station<select name="station" required></select></label>
+<label>Measurement<select name="field" required></select></label>
+</div>
+<p id="coverage"></p>
+<div class="grid">
+<label>Calculation<select name="metric" required></select></label>
+<label hidden>Base temperature (°C)<input name="base_c" type="number" min="-50" max="60" step="any" required disabled></label>
+</div>
+<p id="method"></p>
+<fieldset><legend>First period</legend>
+<div class="grid"><label>From<input type="date" name="start" required></label>
+<label>Through<input type="date" name="end" required></label></div>
+</fieldset>
+<label><input type="checkbox" id="compare"> Compare with a second period</label>
+<fieldset id="second" hidden disabled><legend>Second period</legend>
+<div class="grid"><label>From<input type="date" name="compare_start" required></label>
+<label>Through<input type="date" name="compare_end" required></label></div>
+</fieldset>
+<p>Each period includes both dates in South African time, up to 366 days.</p>
+<button>Calculate</button>
+</form>
+<p id="status" role="status"></p>
+<section id="result" hidden aria-label="Analysis results"></section>
+<p id="quality" class="note" hidden></p>
+<footer>Station data · <a href="/docs/ODC_PDDL.pdf">PDDL v1.0</a> · <a href="/download/">Bulk downloads</a></footer>
+</main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Stellenbosch Weather open data and MCP roadmap
 
-**Status** — Phases 1–3 implemented locally on 27 December 2026. Deployment pending.
+**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. Phase 4 is included in version 1.1.0.
 
 Make it easy for researchers, developers and AI assistants to find, understand
 and reuse station observations. A useful test question is “How much rain fell
@@ -149,7 +149,7 @@ working queries for each series. Only Sonbesie supplies current conditions.
 ## Phase 3 — Publish a read-only MCP server
 
 - [x] Implement a stateless PHP adapter on the existing runtime. Test PHP 7.3.
-- [ ] Verify POST and metadata headers through production Apache and PHP-FPM
+- [x] Verify POST and metadata headers through production Apache and PHP-FPM
   on deployment. Confirm hosting support if the proxy blocks the endpoint.
 - [x] Prototype a stateless Streamable HTTP endpoint at `/mcp/`. Start with
   anonymous, bounded access to public station observations.
@@ -167,7 +167,7 @@ working queries for each series. Only Sonbesie supplies current conditions.
   connection steps. Monitor latency, errors and usage without retaining
   unnecessary personal data.
 - [x] Link the setup guide from the API page and prepare registry metadata.
-- [ ] After deployment, run the public smoke checks, verify the domain
+- [x] After deployment, run the public smoke checks, verify the domain
   namespace and publish the registry entry with authorisation.
 
 | Proposed tool | Initial scope |
@@ -192,21 +192,30 @@ steps. The official Python MCP SDK 1.30.0 exercised all six tools with the
 2025-11-25 protocol. The HTTP suite exercised 2026-07-28 requests and
 compared raw records and summaries for all seven stations with the JSON API
 under both PHP 7.3 and local PHP. Synthetic September cases distinguished
-a complete dry month from an empty month. Public registration is pending.
+a complete dry month from an empty month. Public API and MCP checks agreed for all seven stations on 27 December.
+[Registry version 1.0.0](https://registry.modelcontextprotocol.io/v0.1/servers/za.ac.sun.weather%2Fstellenbosch-weather/versions/1.0.0)
+was published after domain verification.
 
 ## Phase 4 — Expand based on demand
 
-- [ ] Review usage, user feedback, operating costs and data quality issues.
-- [ ] Prioritise requested features such as period comparisons, historical
-  extremes, solar energy statistics, additional CSV or JSON exports and
-  growing degree days.
-- [ ] For derived metrics, document the method, assumptions, required sensors
-  and validation examples before publishing. Check external provider terms
-  before exposing forecasts through MCP.
+- [x] Review usage, feedback, data quality and serving cost.
+- [x] Implement period comparisons and observed extremes for all seven
+  stations. Add compact JSON and CSV reports and a [comparison form](../public/analysis/index.html).
+- [x] Add solar energy and growing degree days for Sonbesie, with explicit
+  assumptions and independent checks. See [analysis methods](analysis.md).
+- [x] Expose the same results through [HTTP](../public/api/analysis/index.php)
+  and MCP `get_weather_analysis`. Update the guide, schemas and tests.
+- [ ] Revisit priorities once there is usage beyond launch checks. Review
+  any requests for additional sensor mappings or forecast tools.
 
-**Review each addition** against a real user question, an independently
-verified result and the cost of serving it. Update both interfaces and their
-documentation where applicable.
+The first review on 27 December found no open GitHub issues. Aggregate
+production counters showed 10 summaries (232 ms total) and 8 history calls
+(82 ms total), matching the launch checks. They do not establish user demand.
+The whole server cache occupied 4.3 MiB. No billing data was available.
+The first additions address the comparison, climate and solar questions
+already identified in this roadmap. No new scheduled work or external API
+requests are required. Before releasing the 1.1.0 registry update verify
+the analysis routes and seventh MCP tool against the deployed site.
 
 ## Decisions to record
 

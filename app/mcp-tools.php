@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/observations.php';
+require_once __DIR__ . '/analysis.php';
 require_once __DIR__ . '/current.php';
 
 const WEATHER_URL = 'https://weather.sun.ac.za';
@@ -33,7 +33,7 @@ function weather_tools() {
     $tools = [];
     $add = function ($name, $description, $input, $output) use (&$tools, $source, $schemas) {
         $output['properties'] = (array)$output['properties'] + $source;
-        $output['required'][] = 'source';
+        if (!in_array('source', $output['required'], true)) $output['required'][] = 'source';
         $tools[$name] = ['name' => $name, 'description' => $description, 'inputSchema' => $input,
             'outputSchema' => mcp_schema($output, $schemas),
             'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false,
@@ -60,6 +60,14 @@ function weather_tools() {
     $query['interval'] = $schemas['SummarySeries']['properties']['interval'];
     $add('get_weather_summary', 'Up to 120 calendar periods within 366 days. Report valid counts and coverage. Null is unknown, never zero. Only sb Rain_1_Tot and rm Rain_mm or Tips support totals. Split Elsenburg at 2012-05-01.',
         mcp_object($query, $required), $schemas['SummarySeries']);
+    $analysis = [];
+    foreach ($spec['paths']['/analysis/']['get']['parameters'] as $parameter) {
+        $key = $parameter['name'];
+        if ($key === 'format') continue;
+        $analysis[$key === 'station' ? 'station_id' : $key] = $parameter['schema'];
+    }
+    $add('get_weather_analysis', 'Find observed extremes or compare two periods using inclusive SAST dates, up to 366 days each. Difference is second minus first. Report uncertainty. Solar energy uses sb SunWM_Avg. Growing degree days use sb AirTC_Avg and an explicit base_c. Use whole months for early Elsenburg.',
+        mcp_object($analysis, ['station_id', 'field', 'start', 'end']), $schemas['Analysis']);
     return $tools;
 }
 
@@ -84,6 +92,9 @@ function mcp_validate_arguments($args, $schema) {
         $rule = $properties[$key];
         if (isset($rule['enum']) && !in_array($value, $rule['enum'], true)) {
             throw new InvalidArgumentException("Invalid $key. Choose " . implode(', ', $rule['enum']) . '.');
+        }
+        if ($rule['type'] === 'number' && !is_int($value) && !is_float($value)) {
+            throw new InvalidArgumentException("Provide a number for $key.");
         }
         if ($rule['type'] === 'integer' && (!is_int($value) || $value < $rule['minimum'] || $value > $rule['maximum'])) {
             throw new InvalidArgumentException("Invalid $key range.");
@@ -146,6 +157,11 @@ function mcp_weather_result($name, $args) {
         return ['station' => $station, 'timezone' => 'Africa/Johannesburg', 'age_seconds' => $age,
             'stale' => $age >= 300 || $age < -60, 'reading' => array_intersect_key($reading, $station['fields'] + $daily),
             'daily_units' => $daily, 'source' => WEATHER_URL . '/api/current/'];
+    }
+    if ($name === 'get_weather_analysis') {
+        $args['station'] = $args['station_id'];
+        unset($args['station_id']);
+        return weather_analysis($args);
     }
     $summary = $name === 'get_weather_summary';
     $input = ['station' => $station['id'], 'fields' => implode(',', $args['fields']),

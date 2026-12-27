@@ -81,6 +81,13 @@ the original successful export. The PHP 7.3 image now runs the full API
 suite below, including ZIP and GD. Production code hashes matched the checkout
 before the local fix. The production FPM error log requires administrator access.
 
+## Period analysis
+
+The [comparison page](public/analysis/index.html), `/api/analysis/` and
+MCP `get_weather_analysis` share [one implementation](app/analysis.php).
+See [methods and validation](docs/analysis.md) for input requirements,
+aggregation rules and missing data behaviour.
+
 ## Station observations
 
 The [API guide](public/api/index.php) and [OpenAPI specification](public/api/openapi.json)
