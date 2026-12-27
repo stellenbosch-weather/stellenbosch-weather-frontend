@@ -1,0 +1,42 @@
+"""Check the public catalogue, structured data and API contract from the checkout root."""
+import json
+import re
+import subprocess
+from pathlib import Path
+
+api = Path('public/api')
+spec = json.loads((api / 'openapi.json').read_text())
+schemas = spec['components']['schemas']
+page = subprocess.check_output(['php', 'public/api/index.php'], text=True)
+graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page).group(1))
+assert graph['@context'] == 'https://schema.org'
+datasets = graph['@graph']
+assert len(datasets) == len({d['@id'] for d in datasets}) == 8
+
+source = """require 'app/stations.php'; require 'app/validation.php';
+echo json_encode([station_catalogue(),array_keys(ARCHIVES)]);"""
+catalogue, archives = json.loads(subprocess.check_output(['php', '-r', source]))
+stations = {s['id']: s for s in catalogue}
+assert len(catalogue) == 7 and set(stations) == {'sb', 'mm', 'ee', 'dc', 'mr', 'rm', 'elsenburg'}
+assert set(stations) == set(schemas['Station']['properties']['id']['enum'])
+assert set(archives) == {s['archive'] for s in catalogue if 'archive' in s}
+assert set(archives) == set(schemas['Station']['properties']['archive']['enum'])
+assert set(stations['sb']['fields']) == set(schemas['Observation']['properties'])
+assert 'uncertain' in stations['rm']['quality']
+assert stations['dc']['source_timezone'] == 'UTC'
+assert [p['cadence'] for p in stations['elsenburg']['series']] == ['monthly', 'daily']
+assert all({'/api/history/', '/api/summary/'} <= set(s['access']) for s in catalogue)
+for station in catalogue:
+    key = station['id']
+    assert f'id="{key}"' in page
+    assert set(station) == set(schemas['Station']['required']) | ({'archive'} if '/download/' in station['access'] else set())
+    series = [d for d in datasets if d['url'].endswith('#' + key)]
+    assert len(series) == len(station['series'])
+    for dataset, period in zip(series, station['series']):
+        assert dataset['@type'] == 'Dataset'
+        assert dataset['license'] == period['license'] == 'https://weather.sun.ac.za/docs/ODC_PDDL.pdf'
+        assert dataset['temporalCoverage'] == period['start'] + '/' + (period['end'] or '..')
+        assert station['quality'] in dataset['description']
+        assert len(dataset.get('distribution', [])) == len(station['access'])
+        assert dataset['variableMeasured'] == [f['description'] for f in station['fields'].values()]
+print('Station catalogue and dataset checks passed.')

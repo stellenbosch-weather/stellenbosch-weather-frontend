@@ -1,0 +1,193 @@
+<?php
+// Public metadata only. Keep this independent of the internal station registry.
+// Only expose calculations supported by the field definition. Unverified
+// counters, compass directions and diagnostic codes still have availability.
+function station_statistics($id, $key) {
+    $means = [
+        'sb' => ['AirTC_Avg', 'RH', 'WS_ms_S_WVT', 'BP_mB_Avg', 'SunWM_Avg',
+                 'ShadowbandWM_Avg', 'UVA_Avg', 'UVB_Avg'],
+        'dc' => ['Temperature', 'Humidity', 'Barometer', 'WindAvg'],
+        'rm' => ['Temperature', 'Humidity'],
+        'elsenburg' => ['AveT', 'Tx', 'Tn', 'U2'],
+    ];
+    if (($id === 'sb' && $key === 'Rain_1_Tot') ||
+        ($id === 'rm' && in_array($key, ['Rain_mm', 'Tips'], true))) {
+        return 'sum';
+    }
+    $davis = ['tempout', 'outhum', 'dew', 'windspeed', 'bar', 'intemp', 'inhum', 'solarrad'];
+    return in_array($key, $means[$id] ?? $davis, true) ? 'min_mean_max' : 'availability';
+}
+
+function station_catalogue() {
+    $davis = [
+        'tempout' => ['Outdoor temperature', '°C'],
+        'hitemp' => ['Interval maximum temperature', '°C'],
+        'lowtemp' => ['Interval minimum temperature', '°C'],
+        'outhum' => ['Outdoor relative humidity', '%'],
+        'dew' => ['Dew point', '°C'],
+        'windspeed' => ['Wind speed', 'km/h'],
+        'direction' => ['Wind direction', 'compass point'],
+        'windrun' => ['Wind run', 'km'],
+        'hispeed' => ['Peak wind speed', 'km/h'],
+        'hidir' => ['Peak wind direction', 'compass point'],
+        'windchill' => ['Wind chill', '°C'],
+        'heatindex' => ['Heat index', '°C'],
+        'bar' => ['Barometric pressure', 'hPa'],
+        'rain' => ['Rainfall', 'mm'],
+        'rainrate' => ['Rain rate', 'mm/h'],
+        'heatDD' => ['Heating degree days', '°C·day'],
+        'coolDD' => ['Cooling degree days', '°C·day'],
+        'intemp' => ['Indoor temperature', '°C'],
+        'inhum' => ['Indoor humidity', '%'],
+        'indew' => ['Indoor dew point', '°C'],
+        'inheat' => ['Indoor heat index', '°C'],
+        'inemc' => ['Indoor equilibrium moisture content', null],
+        'inairdensity' => ['Indoor air density', null],
+        'windsamp' => ['Wind samples per interval', 'count'],
+        'windtx' => ['Wind transmitter channel', null],
+        'ISSrecept' => ['Wireless reception', '%'],
+        'arcint' => ['Archive interval', 'min'],
+    ];
+    $solar = [
+        'THSWindex' => ['Temperature, humidity, sun and wind index', '°C'],
+        'solarrad' => ['Solar irradiance', 'W/m²'],
+        'solarenergy' => ['Solar energy', 'Ly'],
+        'hisolarrad' => ['Peak solar radiation', null],
+        'UV' => ['UV index', 'index'],
+        'UVdose' => ['UV dose', 'MED'],
+        'hiUV' => ['Peak UV index', 'index'],
+        'ET' => ['Evapotranspiration', 'mm'],
+    ];
+    $thw = ['Temperature, humidity and wind index', '°C'];
+    $roof = 'Mechanical Engineering solar laboratory roof, Stellenbosch';
+    $interval = 'Read arcint for each record. Davis archives include 1, 10 and 15 minute intervals.';
+    $stations = [
+        'sb' => [
+            'name' => 'Sonbesie',
+            'location' => 'Civil Engineering roof, Stellenbosch',
+            'instrument' => 'Campbell Scientific CR1000',
+            'series' => [['2010-05-24', null, 'minute']],
+            'archive' => 'sb20102020',
+            'quality' => 'Sun and shadow sensors changed from CMP6 to CMP11 on 6 February 2012. Older records lack rainfall. Verify the scale of tracker and shadow channels before comparing irradiance.',
+            'fields' => [
+                'Date' => ['Local sample date', 'YYYY-MM-DD'],
+                'Time' => ['Local sample time', 'HH:MM:SS'],
+                'TimeStamp' => ['Local date and time', 'YYYY-MM-DD HH:MM:SS'],
+                'Record' => ['Logger counter, resets on reprogramming', null],
+                'AirTC_Avg' => ['Mean air temperature', '°C'],
+                'RH' => ['Relative humidity sample', '%'],
+                'WS_ms_S_WVT' => ['Mean wind speed', 'm/s'],
+                'WindDir_D1_WVT' => ['Mean wind direction', '°'],
+                'WindDir_SD1_WVT' => ['Wind direction standard deviation', '°'],
+                'BP_mB_Avg' => ['Mean barometric pressure', 'hPa'],
+                'Rain_1_Tot' => ['Rain during this minute', 'mm'],
+                'Rain_1_Accumulated' => ['Accumulated rain, reset period unverified', 'mm'],
+                'TrackerWM_Avg' => ['Mean direct irradiance, tracker 1', null],
+                'Tracker2WM_Avg' => ['Mean direct irradiance, tracker 2', null],
+                'ShadowWM_Avg' => ['Mean shaded irradiance', null],
+                'SunWM_Avg' => ['Mean global irradiance', 'W/m²'],
+                'ShadowbandWM_Avg' => ['Mean shadowband irradiance', 'W/m²'],
+                'DNICalc_Avg' => ['Calculated direct normal irradiance', null],
+                'UVA_Avg' => ['Mean ultraviolet A irradiance', 'W/m²'],
+                'UVB_Avg' => ['Mean ultraviolet B irradiance', 'W/m²'],
+                'BattV_Min' => ['Minimum battery voltage', 'V'],
+                'Batt24V_Min' => ['Minimum 24 V supply voltage', 'V'],
+            ],
+        ],
+        'mm' => [
+            'name' => 'M&M original', 'location' => $roof,
+            'instrument' => 'Wired Davis Vantage Pro',
+            'series' => [['2008-09-03', '2013-07-26', 'variable']],
+            'archive' => 'mm', 'quality' => $interval . ' Includes solar and UV sensors.',
+            'fields' => $davis + $solar + ['THW' => $thw],
+        ],
+        'ee' => [
+            'name' => 'Elektries en Elektronies',
+            'location' => 'High voltage laboratory roof, Electronic Engineering, Stellenbosch',
+            'instrument' => 'Wireless Davis Vantage Pro',
+            'series' => [['2010-04-01', '2013-08-19', 'variable']],
+            'archive' => 'ee', 'quality' => 'Intermittent wireless reception. No solar sensor. ' . $interval,
+            'fields' => $davis + ['THWindex' => $thw],
+        ],
+        'mr' => [
+            'name' => 'M&M replacement', 'location' => $roof,
+            'instrument' => 'Wireless Davis Vantage Pro',
+            'series' => [['2014-05-13', '2016-05-27', 'variable']],
+            'archive' => 'mr', 'quality' => 'Separate instrument from M&M original. ' . $interval,
+            'fields' => $davis + $solar + ['THWindex' => $thw,
+                'temp2nd' => ['Secondary temperature', null], 'hum2nd' => ['Secondary humidity', null]],
+        ],
+        'dc' => [
+            'name' => 'Noordwal-Oos',
+            'location' => 'Northeastern bank of the Eerste River, Stellenbosch',
+            'instrument' => 'Orion Weather Science WS3036',
+            'series' => [['2014-02-03', '2023-04-14', 'approximately one minute']],
+            'archive' => 'dc',
+            'quality' => 'Low accuracy. Inadequate radiation shielding may bias temperature. Source timestamps use UTC. Units and rain counter resets need verification.',
+            'fields' => [
+                'Humidity' => ['Humidity', null], 'CanadianHumidityIndex' => ['Humidity index', null],
+                'Temperature' => ['Air temperature', null], 'ApparentTemp' => ['Apparent temperature', null],
+                'USAHeatIndex' => ['Heat index', null], 'DewPoint' => ['Dew point', null],
+                'Barometer' => ['Pressure', null], 'BarometerTrend' => ['Pressure trend', null],
+                'WindAvg' => ['Average wind speed', null], 'WindGust' => ['Wind gust', null],
+                'WindDir' => ['Wind direction', null], 'WindChill' => ['Wind chill', null],
+                'Rain' => ['Rain counter', null], 'RainHr' => ['Hourly rain', null],
+                'RainDay' => ['Daily rain', null], 'SolarRad' => ['Solar radiation', null],
+                'UV' => ['Ultraviolet reading', null],
+            ],
+        ],
+        'rm' => [
+            'name' => 'R-M research rainmeter',
+            'location' => 'Satellite ground station, Electronic Engineering, Stellenbosch',
+            'instrument' => 'Custom hand-calibrated gauge',
+            'series' => [['2014-01-08', '2015-02-11', 'approximately one minute']],
+            'quality' => 'Experimental research station. Accuracy is uncertain. There are long gaps, duplicate timestamps and suspect temperature and humidity values. The radiation shield changed on 20 March 2014. Stored rain equals 1.51 mm per tip. Physical calibration is unverified.',
+            'fields' => [
+                'Tips' => ['Tips in the preceding minute', 'count'],
+                'Rain_mm' => ['Recorded interval rain', 'mm'],
+                'Rate' => ['Tip rate', 'tips/h'], 'Rate_mm_h' => ['Rain intensity', 'mm/h'],
+                'Temperature' => ['Temperature', null], 'RawHumidity' => ['Raw humidity signal', null],
+                'Humidity' => ['Humidity', null],
+            ],
+        ],
+        'elsenburg' => [
+            'name' => 'Elsenburg', 'location' => 'Elsenburg, Western Cape',
+            'instrument' => 'Professional agricultural weather station',
+            'series' => [['1995-09-30', '2012-04-30', 'monthly'], ['2012-05-01', '2014-06-30', 'daily']],
+            'quality' => 'Monthly records use month-end dates. April 1998, December 1999 through March 2001 and September 2013 are missing. Some zeros may be placeholders. Units and aggregation methods need confirmation.',
+            'fields' => [
+                'Tx' => ['Maximum temperature statistic', null], 'Tn' => ['Minimum temperature statistic', null],
+                'AveT' => ['Average temperature', null], 'Rain' => ['Rainfall', null],
+                'Rs' => ['Solar radiation', null], 'U2' => ['Wind speed', null],
+                'RHx' => ['Maximum humidity', null], 'RHn' => ['Minimum humidity', null],
+                'AveRH' => ['Average humidity', null], 'ET0' => ['Reference evapotranspiration', null],
+                'HU' => ['Heat units', null], 'CU' => ['Chill units', null], 'DPCU' => ['Chill index', null],
+                'VP' => ['Vapour pressure', null], 'SVP' => ['Saturation vapour pressure', null],
+                'VPD' => ['Vapour pressure deficit', null], 'FD' => ['Unverified flag', null],
+                'UMax' => ['Wind field, all zeros', null], 'UHr' => ['Wind field, all zeros', null],
+                'Batt' => ['Battery field, all zeros', null],
+            ],
+        ],
+    ];
+    $catalogue = [];
+    foreach ($stations as $id => $station) {
+        $station['id'] = $id;
+        $station['license'] = 'https://weather.sun.ac.za/docs/ODC_PDDL.pdf';
+        $station['source_timezone'] = $id === 'dc' ? 'UTC' : ($id === 'elsenburg' ? null : 'Africa/Johannesburg');
+        $station['access'] = isset($station['archive']) ? ['/download/'] : [];
+        $station['access'][] = '/api/history/';
+        $station['access'][] = '/api/summary/';
+        if ($id === 'sb') $station['access'][] = '/api/current/';
+        foreach ($station['series'] as &$series) {
+            list($start, $end, $cadence) = $series;
+            $series = compact('start', 'end', 'cadence') + ['license' => $station['license']];
+        }
+        unset($series);
+        foreach ($station['fields'] as $key => $pair) {
+            $station['fields'][$key] = ['description' => $pair[0], 'unit' => $pair[1],
+                'statistics' => station_statistics($id, $key)];
+        }
+        $catalogue[] = $station;
+    }
+    return $catalogue;
+}

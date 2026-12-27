@@ -10,8 +10,9 @@ for attempt in {1..60}; do
     sleep 1
 done
 docker exec -i "$db" mariadb -uweather_dev -plocal-weather-only weather_dev < deploy/dev/tests/fixture.sql
+export WEATHER_STATION_FIXTURES=1
 python3 deploy/dev/tests/api-local.py
 if [[ "${WEATHER_TEST_PHP73:-}" == 1 ]]; then
-    docker run --rm --network host -v "$PWD:/app:ro" -w /app stellenbosch-weather-debug-php73 \
+    docker run --rm -e WEATHER_STATION_FIXTURES=1 --network host -v "$PWD:/app:ro" -w /app stellenbosch-weather-debug-php73 \
         sh -ec 'php deploy/dev/tests/controls.php; python3 deploy/dev/tests/api-local.py'
 fi

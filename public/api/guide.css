@@ -1,0 +1,35 @@
+* { box-sizing: border-box }
+body { margin: 0; font: 1rem/1.6 system-ui, sans-serif; color: #203646 }
+header {
+    color: white; background: linear-gradient(100deg, #092d42ee, #123c4f88), url(/assets/jonkershoek-mountains.jpg) center / cover;
+    padding: 1.4rem max(5%, (100% - 54rem)/2) 2.3rem;
+}
+nav { display: flex; gap: .5rem 1.5rem; flex-wrap: wrap; font-weight: 600 }
+header nav { justify-content: space-between }
+a { color: #006578; text-underline-offset: .2em }
+header a { color: inherit }
+h1, h2, h3 { line-height: 1.25; margin-bottom: .5rem }
+h1 { font-size: clamp(2rem, 6vw, 3.1rem); letter-spacing: -.04em }
+header p { margin: 0; font-size: 1.12rem }
+main { width: min(90%, 54rem); margin: 1.4rem auto 5rem }
+section { margin-top: 1.5rem; border-top: 1px solid #c5d5dd }
+h2 { font-size: 1.65rem }
+code { font-size: .93em; color: #135372; overflow-wrap: anywhere }
+pre { background: #123346; border-radius: .5rem; padding: 1rem; white-space: pre-wrap }
+pre code { color: #edfcff }
+details { border: 1px solid #c5d5dd; border-radius: .5rem; margin: .65rem 0 }
+summary { cursor: pointer; padding: .9rem; background: #eff6f8; border-radius: .5rem }
+summary:hover { background: #dceef1 }
+summary span { float: right; color: #375b69; font-size: .92rem }
+details div { padding: 0 1rem 1rem }
+.note { border-left: .22rem solid #c18425; padding-left: .85rem }
+table { width: 100%; border-collapse: collapse; overflow-wrap: anywhere; table-layout: fixed }
+caption { text-align: left; font-weight: 600; margin: 1rem 0 }
+th, td { text-align: left; border-bottom: 1px solid #d6e2e9; padding: .45rem .2rem; vertical-align: top }
+thead th:first-child { width: 36% }
+thead th:last-child { width: 20% }
+@media (max-width: 42rem) {
+    summary span { display: block; float: none }
+    details div { padding: 0 .6rem .8rem }
+    table { font-size: .875rem }
+}

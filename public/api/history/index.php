@@ -5,6 +5,12 @@ require_once __DIR__ . '/../../../app/cors.php';
 require_method(['GET', 'HEAD']);
 header('Content-Type: application/json');
 
+if (isset($_GET["station"]) || isset($_GET["fields"])) {
+    require_once __DIR__ . "/../../../app/observations.php";
+    serve_observations(false);
+    return;
+}
+
 date_default_timezone_set('Africa/Johannesburg');
 $now = time();
 try {

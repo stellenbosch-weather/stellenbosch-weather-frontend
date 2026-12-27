@@ -1,0 +1,1073 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Stellenbosch Weather data API",
+    "version": "1.1.0",
+    "description": "History and summaries for seven stations, Sonbesie current conditions, archives and external forecasts. Raw readings are strings or null."
+  },
+  "servers": [
+    {
+      "url": "https://weather.sun.ac.za/api"
+    }
+  ],
+  "externalDocs": {
+    "url": "https://weather.sun.ac.za/api/"
+  },
+  "paths": {
+    "/stations/": {
+      "get": {
+        "operationId": "getStations",
+        "summary": "Discover all seven stations, their coverage, fields and access options",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Station"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/current/": {
+      "get": {
+        "operationId": "getCurrent",
+        "summary": "Latest Sonbesie minute and local daily statistics",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Current"
+                    },
+                    {
+                      "const": false,
+                      "description": "No station records"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sb"
+              ]
+            },
+            "required": false
+          }
+        ]
+      }
+    },
+    "/history/": {
+      "get": {
+        "operationId": "getHistory",
+        "summary": "Historical observations in time order",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Observation"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/RawSeries"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "Without station or fields, returns the original Sonbesie array (last 24 hours by default). Either option requires both inclusive Unix bounds and returns a RawSeries object. Maximum 7 days apart or 366 days for Elsenburg. Local timestamps use Africa/Johannesburg. Split Elsenburg requests at 2012-05-01.",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999999999,
+              "description": "Unix seconds, inclusive"
+            },
+            "example": 1791979200
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999999999,
+              "description": "Unix seconds, inclusive"
+            },
+            "example": 1791979500
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sb",
+                "mm",
+                "ee",
+                "mr",
+                "dc",
+                "rm",
+                "elsenburg"
+              ],
+              "default": "sb"
+            },
+            "required": false
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "One to six comma-separated field names from this station. Defaults depend on station."
+            },
+            "required": false
+          }
+        ]
+      }
+    },
+    "/forecast/": {
+      "get": {
+        "operationId": "getForecast",
+        "summary": "MET Norway forecast for Stellenbosch",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Forecast"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/download/": {
+      "post": {
+        "operationId": "downloadArchive",
+        "summary": "Request a station archive or a Sonbesie date range",
+        "description": "Maximum 4096 bytes. Only send after accepting the download terms. Email, IP and request are logged. Range limit 93 days inclusive of both timestamps.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Download"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ZIP archive",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Empty range"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/summary/": {
+      "get": {
+        "operationId": "getSummary",
+        "summary": "Calendar summaries and per-field availability",
+        "description": "Inclusive Unix bounds in seconds. Local periods clipped to request. Maximum 366 days apart, under 60 days for hourly and under one day for minute. Split Elsenburg at 2012-05-01 and respect its daily or monthly resolution. Each field includes valid counts and first and last times. Null coverage means unknown. Statistics follow station metadata and are suppressed on duplicate timestamps.",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999999999,
+              "description": "Unix seconds, inclusive"
+            },
+            "example": 1791979200,
+            "required": true
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9999999999,
+              "description": "Unix seconds, inclusive"
+            },
+            "example": 1791979500,
+            "required": true
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sb",
+                "mm",
+                "ee",
+                "mr",
+                "dc",
+                "rm",
+                "elsenburg"
+              ],
+              "default": "sb"
+            },
+            "required": false
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "One to six comma-separated field names from this station. Defaults depend on station."
+            },
+            "required": false
+          },
+          {
+            "name": "interval",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "minute",
+                "hourly",
+                "daily",
+                "monthly",
+                "yearly"
+              ],
+              "default": "daily"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ordered periods including gaps",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummarySeries"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Station": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "location",
+          "instrument",
+          "quality",
+          "source_timezone",
+          "license",
+          "access",
+          "series",
+          "fields"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "sb",
+              "mm",
+              "ee",
+              "mr",
+              "dc",
+              "rm",
+              "elsenburg"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "instrument": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "source_timezone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "license": {
+            "type": "string",
+            "format": "uri"
+          },
+          "access": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Relative paths. Empty for catalogue-only stations."
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "start",
+                "end",
+                "cadence",
+                "license"
+              ],
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "end": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                },
+                "cadence": {
+                  "type": "string"
+                },
+                "license": {
+                  "type": "string",
+                  "format": "uri"
+                }
+              }
+            }
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "description",
+                "unit",
+                "statistics"
+              ],
+              "properties": {
+                "description": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Null when unknown or inapplicable"
+                },
+                "statistics": {
+                  "type": "string",
+                  "enum": [
+                    "availability",
+                    "sum",
+                    "min_mean_max"
+                  ]
+                }
+              }
+            }
+          },
+          "archive": {
+            "enum": [
+              "sb20102020",
+              "mm",
+              "ee",
+              "mr",
+              "dc"
+            ],
+            "type": "string"
+          }
+        }
+      },
+      "Observation": {
+        "type": "object",
+        "required": [
+          "Date",
+          "Time",
+          "TimeStamp",
+          "Record",
+          "AirTC_Avg",
+          "RH",
+          "WS_ms_S_WVT",
+          "WindDir_D1_WVT",
+          "WindDir_SD1_WVT",
+          "BP_mB_Avg",
+          "Rain_1_Tot",
+          "Rain_1_Accumulated",
+          "TrackerWM_Avg",
+          "Tracker2WM_Avg",
+          "ShadowWM_Avg",
+          "SunWM_Avg",
+          "ShadowbandWM_Avg",
+          "DNICalc_Avg",
+          "UVA_Avg",
+          "UVB_Avg",
+          "BattV_Min",
+          "Batt24V_Min"
+        ],
+        "properties": {
+          "Date": {
+            "type": "string",
+            "description": "Local sample date (YYYY-MM-DD)"
+          },
+          "Time": {
+            "type": "string",
+            "description": "Local sample time (HH:MM:SS)"
+          },
+          "TimeStamp": {
+            "type": "string",
+            "description": "Local date and time (YYYY-MM-DD HH:MM:SS)",
+            "example": "2026-10-14 14:00:00"
+          },
+          "Record": {
+            "type": "string",
+            "description": "Logger counter, resets on reprogramming"
+          },
+          "AirTC_Avg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean air temperature (°C)",
+            "example": "19.33"
+          },
+          "RH": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Relative humidity sample (%)"
+          },
+          "WS_ms_S_WVT": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean wind speed (m/s)"
+          },
+          "WindDir_D1_WVT": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean wind direction (°)"
+          },
+          "WindDir_SD1_WVT": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Wind direction standard deviation (°)"
+          },
+          "BP_mB_Avg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean barometric pressure (hPa)"
+          },
+          "Rain_1_Tot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Rain during this minute (mm)"
+          },
+          "Rain_1_Accumulated": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Accumulated rain, reset period unverified (mm)"
+          },
+          "TrackerWM_Avg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean direct irradiance, tracker 1"
+          },
+          "Tracker2WM_Avg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean direct irradiance, tracker 2"
+          },
+          "ShadowWM_Avg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean shaded irradiance"
+          },
+          "SunWM_Avg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean global irradiance (W/m²)"
+          },
+          "ShadowbandWM_Avg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean shadowband irradiance (W/m²)"
+          },
+          "DNICalc_Avg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Calculated direct normal irradiance"
+          },
+          "UVA_Avg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean ultraviolet A irradiance (W/m²)"
+          },
+          "UVB_Avg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Mean ultraviolet B irradiance (W/m²)"
+          },
+          "BattV_Min": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Minimum battery voltage (V)"
+          },
+          "Batt24V_Min": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Minimum 24 V supply voltage (V)"
+          }
+        }
+      },
+      "Current": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Observation"
+          },
+          {
+            "type": "object",
+            "required": [
+              "min_temp",
+              "max_temp",
+              "min_temp_time",
+              "max_temp_time",
+              "rain_today"
+            ],
+            "properties": {
+              "min_temp": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "max_temp": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "min_temp_time": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "max_temp_time": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rain_today": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Rain since local midnight in mm"
+              }
+            }
+          }
+        ]
+      },
+      "Forecast": {
+        "type": "object",
+        "required": [
+          "properties",
+          "data_source"
+        ],
+        "properties": {
+          "properties": {
+            "type": "object",
+            "required": [
+              "timeseries"
+            ],
+            "properties": {
+              "timeseries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "time",
+                    "data"
+                  ],
+                  "properties": {
+                    "time": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "data": {
+                      "type": "object"
+                    }
+                  }
+                }
+              },
+              "meta": {
+                "type": "object",
+                "properties": {
+                  "units": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "data_source": {
+            "type": "string",
+            "enum": [
+              "fresh",
+              "cache",
+              "stale"
+            ]
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "Download": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "agree",
+              "email",
+              "file"
+            ],
+            "properties": {
+              "agree": {
+                "type": "string",
+                "enum": [
+                  "yes"
+                ]
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "maxLength": 254
+              },
+              "file": {
+                "enum": [
+                  "sb20102020",
+                  "mm",
+                  "ee",
+                  "mr",
+                  "dc"
+                ],
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "agree",
+              "email",
+              "start",
+              "end"
+            ],
+            "properties": {
+              "agree": {
+                "type": "string",
+                "enum": [
+                  "yes"
+                ]
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "maxLength": 254
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9999999999,
+                "description": "Unix seconds, inclusive"
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9999999999,
+                "description": "Unix seconds, inclusive"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "RawSeries": {
+        "type": "object",
+        "properties": {
+          "station": {
+            "$ref": "#/components/schemas/Station"
+          },
+          "timezone": {
+            "type": "string",
+            "const": "Africa/Johannesburg"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cadence": {
+            "type": "string"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "latest_in_range": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "age_seconds_at_generation": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "interval": {
+            "type": "string",
+            "const": "raw"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "time": {
+                  "type": "string"
+                },
+                "values": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "time",
+                "values"
+              ]
+            }
+          }
+        },
+        "required": [
+          "station",
+          "timezone",
+          "start",
+          "end",
+          "cadence",
+          "generated_at",
+          "latest_in_range",
+          "age_seconds_at_generation",
+          "interval",
+          "data"
+        ]
+      },
+      "FieldStatistics": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coverage_percent": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "complete": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "sum": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mean": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "valid",
+          "first",
+          "last",
+          "coverage_percent",
+          "complete"
+        ]
+      },
+      "SummarySeries": {
+        "type": "object",
+        "properties": {
+          "station": {
+            "$ref": "#/components/schemas/Station"
+          },
+          "timezone": {
+            "type": "string",
+            "const": "Africa/Johannesburg"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cadence": {
+            "type": "string"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "latest_in_range": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "age_seconds_at_generation": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "interval": {
+            "type": "string",
+            "enum": [
+              "minute",
+              "hourly",
+              "daily",
+              "monthly",
+              "yearly"
+            ],
+            "default": "daily"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "samples": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "duplicates": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "expected": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "values": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/FieldStatistics"
+                  }
+                }
+              },
+              "required": [
+                "start",
+                "end",
+                "samples",
+                "duplicates",
+                "expected",
+                "values"
+              ]
+            }
+          }
+        },
+        "required": [
+          "station",
+          "timezone",
+          "start",
+          "end",
+          "cadence",
+          "generated_at",
+          "latest_in_range",
+          "age_seconds_at_generation",
+          "interval",
+          "data"
+        ]
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Request failed. Retry busy responses after Retry-After seconds.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

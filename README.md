@@ -1,5 +1,7 @@
 # Stellenbosch Weather
 
+See the [open data and MCP roadmap](docs/open-data-roadmap.md) for station data access, dataset discovery and [MCP server setup](docs/mcp.md).
+
 Canonical GitHub repository: `https://github.com/stellenbosch-weather/stellenbosch-weather-frontend.git`. The repository name is historical; this checkout contains the complete frontend, API, and collectors.
 
 One checkout contains the public website and PHP API, scheduled weather collectors, textures, icons, and the xplanet executable. Apache serves only `public/`. The `app/`, `services/`, `resources/`, `bin/`, and `deploy/` directories must remain outside the document root.
@@ -79,6 +81,30 @@ the original successful export. The PHP 7.3 image now runs the full API
 suite below, including ZIP and GD. Production code hashes matched the checkout
 before the local fix. The production FPM error log requires administrator access.
 
+## Station observations
+
+The [API guide](public/api/index.php) and [OpenAPI specification](public/api/openapi.json)
+describe history and summaries. Station definitions and permitted statistics
+live in `app/stations.php`. Keep the source mappings in `app/observations.php`
+aligned. Run `python3 deploy/dev/tests/catalogue.py` and
+`bash deploy/dev/tests/integration.sh` from the project root. The latter
+uses disposable fixtures for all seven stations. Install Python jsonschema
+4.18+ for additional response validation. The local README sample contains
+only Sonbesie and the download log.
+
+Before rollout, verify SELECT access for each mapped table with the web
+reader and support for the MariaDB session settings. No write permissions
+on observation tables are needed. The station-aware routes share two query
+slots, a five-second statement limit, and 60 reads per minute per hashed
+client bucket. Clients behind a proxy may share a bucket. Check actual
+client addressing after deployment. Existing Sonbesie calls are unchanged.
+
+The summary cache has 256 slots of at most 256 KiB of JSON each under
+`var/cache`. Entries expire after 60 seconds for recent queries or 15 minutes
+for older ones. After data corrections allow that interval for cached results
+to expire, or bump the cache key version in `serve_observations` for immediate
+invalidation. The same directory holds rate counters and work locks.
+
 ## Web API controls
 
 The API targets PHP 7.3 or later. It uses native MySQL prepared statements,
@@ -89,7 +115,7 @@ Only serve `public/`. The HTML pages include referrer and basic content policies
 Additional browser headers use `public/.htaccess` with mod_headers and
 AllowOverride FileInfo. See the rollout checks below before deployment.
 
-History accepts up to seven days. Downloads require an application/json POST
+Minute-resolution history accepts up to seven days. Elsenburg history and summaries accept up to 366 days, with shorter limits for fine intervals. Downloads require an application/json POST
 of at most 4096 bytes with agreement and email, plus either an archive ID or
 a range of at most 93 days. Times are Unix seconds. Split longer exports into
 separate requests. Keep archive files as regular files under the configured

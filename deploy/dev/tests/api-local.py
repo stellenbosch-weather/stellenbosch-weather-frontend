@@ -40,7 +40,7 @@ def request(path, status, body=None):
 
 with tempfile.TemporaryDirectory() as folder:
     site = pathlib.Path(folder)
-    for name in ['app', 'public/api']:
+    for name in ['app', 'public/api', 'public/mcp']:
         shutil.copytree(root / name, site / name)
     for name in ['resources', 'bin']:
         (site / name).symlink_to(root / name)
@@ -66,6 +66,8 @@ with tempfile.TemporaryDirectory() as folder:
                     break
             except OSError:
                 time.sleep(.05)
+        assert len(json.loads(request('stations/', 200))) == 7
+        request('stations/', 405, b'{}')
         assert json.loads(request('current/', 500)) == {'error': 'Unable to complete request.'}
         assert 'RuntimeException' in (site / 'var/log/php_errors.log').read_text()
         db = ('host=127.0.0.1\nport=13316\ndatabase=weather_dev\n'
@@ -74,6 +76,14 @@ with tempfile.TemporaryDirectory() as folder:
                             '[paths]\ndata_dumps=' + folder + '\n')
         settings.chmod(0o600)
         assert json.loads(request('current/', 200))['TimeStamp']
+        if os.getenv('WEATHER_STATION_FIXTURES'):
+            from mcp_http import check_mcp
+            check_mcp(base, cache, request)
+            # Isolate the rate budget of the two test suites.
+            for counter in cache.glob('reads-*.count'):
+                counter.unlink()
+            from observations import check_observations
+            check_observations(request, base, site, env)
         assert json.loads(request('health/', 503))['status'] == 'critical'
         assert len(json.loads(request('history/?start=1794261600&end=1794347999', 200))) == 1440
         request('history/?start=0&end=700000', 400)
