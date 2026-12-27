@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../app/cors.php';
 require_once __DIR__ . '/../../../app/analysis.php';
+analytics_api('analysis');
 require_method(['GET', 'HEAD']);
 $input = $_GET;
 $format = $input['format'] ?? 'json';

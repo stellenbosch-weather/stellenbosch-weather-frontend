@@ -39,8 +39,10 @@ try {
     $reply = rpc_error($id, -32603, 'Weather service unavailable. Retry later.', 500);
 }
 if ($reply !== null) echo json_encode($reply, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+$failed = isset($reply['error']) || !empty($reply['result']->isError);
+analytics_mcp($metric, (array)($request->params->arguments ?? []), $failed);
 try {
-    mcp_metric($metric, isset($reply['error']) || !empty($reply['result']->isError), microtime(true) - $started);
+    mcp_metric($metric, $failed, microtime(true) - $started);
 } catch (Throwable $e) {
     log_failure($e);
 }

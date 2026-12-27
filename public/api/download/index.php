@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/../../../app/cors.php';
+$archiveStation = null;
+analytics_api('download', $archiveStation);
 require_method(['POST']);
 require_once __DIR__ . '/utils.php';
 header('Cache-Control: no-store');
@@ -15,6 +17,7 @@ if (strlen($body) > 4096) {
 }
 try {
     $request = download_request($body);
+    $archiveStation = $request['file'] ?? 'sb';
 } catch (InvalidArgumentException $error) {
     api_error(400, $error->getMessage());
 }

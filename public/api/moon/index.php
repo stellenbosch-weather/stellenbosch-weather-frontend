@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../../app/cors.php';
+analytics_api('moon');
 require_method(['GET', 'HEAD']);
 
 $cacheTtlSeconds = 15 * 60; // 15 minutes

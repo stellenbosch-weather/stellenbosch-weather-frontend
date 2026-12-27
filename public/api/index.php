@@ -253,4 +253,13 @@ Check parameters on 400, archive availability on 404, method on 405, body size o
 on 415. For 503 respect <code>Retry-After</code>. For other server failures retry later.
 Use a server-side client for cross-origin requests.</p>
 </section>
+<section id="usage">
+<h2>API and MCP usage statistics</h2>
+<p>To understand which features people use, we may send the operation, station,
+measurement, time-range category, outcome and processing time to Google Analytics.
+These server events use a shared service identifier. They exclude your IP address,
+email, search text, requested dates and request body. Send <code>DNT: 1</code>
+or <code>Sec-GPC: 1</code> to opt out of these server events.
+Website analytics and the download form are separate.</p>
+</section>
 </main></body></html>

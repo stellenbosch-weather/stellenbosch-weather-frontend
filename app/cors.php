@@ -40,6 +40,7 @@ set_exception_handler(function (Throwable $error) {
 
 require_once __DIR__ . '/paths.php';
 require_once __DIR__ . '/validation.php';
+require_once __DIR__ . '/analytics.php';
 ini_set('error_log', runtime_file('log', 'php_errors.log'));
 set_time_limit(10);
 // Preserve stricter hosting limits.

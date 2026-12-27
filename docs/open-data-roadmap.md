@@ -1,6 +1,6 @@
 # Stellenbosch Weather open data and MCP roadmap
 
-**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. Phase 4 is included in version 1.1.0. Phase 5.1 and 5.2 are implemented.
+**Status** — Phases 1–3 deployed in `354fa34` on 27 December 2026. Phase 4 is included in version 1.1.0. Phases 5.1–5.2 are live. Phases 5.3–5.4 implement server tracking with a private secret and a scheduled worker.
 
 Make it easy for researchers, developers and AI assistants to find, understand
 and reuse station observations. A useful test question is “How much rain fell
@@ -228,10 +228,10 @@ automated checks and background polling from demand estimates.
   `G-4DYH19E386`. Strip query strings and fragments from the configured page
   location and reduce the referrer to its origin.
 - [x] **5.2** Record the frontend events below with `access_channel=web`.
-- [ ] **5.3** Add a shared server-side GA4 Measurement Protocol client.
+- [x] **5.3** Add a shared [server-side GA4 Measurement Protocol client](analytics.md).
   Keep its secret outside the web root, review privacy and consent, and
   ensure delivery failures cannot block weather requests.
-- [ ] **5.4** Track API operations and MCP tool calls by channel, station,
+- [x] **5.4** Track API operations and MCP tool calls by channel, station,
   operation and outcome. Separate discovery, site traffic and external
   use. Avoid counting shared backend work twice.
 - [ ] **5.5** Register event-scoped dimensions and numeric metrics in GA4.

@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/../../../app/cors.php';
+analytics_api('earth');
 require_method(['GET', 'HEAD']);
 
 include_once __DIR__ . '/functions.php';

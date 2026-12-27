@@ -114,6 +114,8 @@ invalidation. The same directory holds rate counters and work locks.
 
 ## Web API controls
 
+See [API and MCP usage analytics](docs/analytics.md) for the optional GA4 worker, private configuration, event definitions and tests.
+
 The API targets PHP 7.3 or later. It uses native MySQL prepared statements,
 returns JSON errors, and logs exceptions without their arguments or messages
 in `var/log/php_errors.log`. Keep FPM display_errors off and log_errors on

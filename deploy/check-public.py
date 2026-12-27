@@ -10,7 +10,8 @@ HOST = 'weather.sun.ac.za'
 
 
 def current():
-    with urllib.request.urlopen('https://' + HOST + '/api/current/', timeout=15) as response:
+    request = urllib.request.Request('https://' + HOST + '/api/current/', headers={'X-Weather-Monitor': '1'})
+    with urllib.request.urlopen(request, timeout=15) as response:
         stamp = json.load(response)['TimeStamp']
     reading = datetime.datetime.fromisoformat(stamp).replace(
         tzinfo=datetime.timezone(datetime.timedelta(hours=2)))

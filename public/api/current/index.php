@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../../../app/database-connector.php';
 require_once __DIR__ . '/../../../app/cors.php';
+analytics_api('current');
 require_method(['GET', 'HEAD']);
 header('Content-Type: application/json');
 if (isset($_GET["station"]) && $_GET["station"] !== "sb") {

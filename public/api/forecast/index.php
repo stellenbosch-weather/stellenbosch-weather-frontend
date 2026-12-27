@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../../app/cors.php';
+analytics_api('forecast');
 require_method(['GET', 'HEAD']);
 header('Content-Type: application/json');
 

@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../../../app/database-connector.php';
 require_once __DIR__ . '/../../../app/cors.php';
+analytics_api('history');
 require_method(['GET', 'HEAD']);
 header('Content-Type: application/json');
 

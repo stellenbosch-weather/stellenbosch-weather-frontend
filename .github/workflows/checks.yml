@@ -19,6 +19,7 @@ jobs:
         run: |
           python3 -m unittest discover -s services/sonbesie/tests -q
           python3 deploy/dev/tests/catalogue.py
+          python3 deploy/dev/tests/ga4_worker.py
           for test in deploy/dev/tests/*.cjs; do node "$test"; done
       - name: Check PHP and static headers
         run: |

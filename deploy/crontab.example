@@ -11,3 +11,6 @@ WEATHER_PYTHON=/usr/bin/python
 # */5 * * * * "$WEATHER_PYTHON" /home/weather/weather-site/services/monitor.py
 # Daily removal of abandoned export/render workspaces older than 24 hours.
 # 25 1 * * * "$WEATHER_PYTHON" /home/weather/weather-site/services/cleanup.py --apply
+
+# Optional after configuring and validating var/run/ga4.secret (docs/analytics.md).
+# * * * * * /usr/bin/flock -n /home/weather/var/run/ga4.lock "$WEATHER_PYTHON" /home/weather/weather-site/services/ga4.py >> /home/weather/var/log/ga4.log 2>&1

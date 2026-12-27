@@ -77,6 +77,8 @@ with tempfile.TemporaryDirectory() as folder:
         settings.chmod(0o600)
         assert json.loads(request('current/', 200))['TimeStamp']
         if os.getenv('WEATHER_STATION_FIXTURES'):
+            import ga4_http
+            ga4_http.enable(site, base, request)
             from mcp_http import check_mcp
             check_mcp(base, cache, request)
             # Isolate the rate budget of the two test suites.
@@ -151,6 +153,8 @@ with tempfile.TemporaryDirectory() as folder:
         request('download/', 404, body)
         assert not list((site / 'var/tmp').iterdir())
         assert len((site / 'var/log/php_errors.log').read_text().splitlines()) == 1
+        if os.getenv('WEATHER_STATION_FIXTURES'):
+            ga4_http.verify(site)
         print('Local API checks passed.')
     finally:
         server.terminate()
