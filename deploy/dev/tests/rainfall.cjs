@@ -23,3 +23,14 @@ assert.equal(displayMonth({elsenburg:{value:3,complete:false}}).value,null);
 assert.equal(stationRows(2013,'elsenburg',archive.elsenburg,'2026-12')[8].complete,false);
 assert.equal(stationRows(2024,'ee',{'2024-02':{value:2,coverage:41760}},'2026-12')[1].complete,true);
 console.log('Monthly station precedence and partial chart readings passed.');
+
+const ghcn = require('../../../public/rainfall/ghcn.json');
+const first = stationRows(1878,'tnk',ghcn.tnk,'2026-12');
+assert.deepEqual(first[9],{value:111.2,complete:true});
+assert.equal(first[11].value,null);
+const jan1903 = stationRows(1903,'elsenburg',ghcn.elsenburg,'2026-12')[0];
+assert.deepEqual(jan1903,{value:193.8,complete:false});
+assert.equal(displayMonth({elsenburg:jan1903}).value,null);
+assert.equal(displayMonth({tnk:first[9],elsenburg:{value:1,complete:true}}).source,'Stellenbosch (TNK)');
+assert.equal(stationRows(1954,'elsenburg',ghcn.elsenburg,'2026-12')[6].value,null);
+assert.equal(stationRows(1954,'tnk',ghcn.tnk,'2026-12')[6].value,null);

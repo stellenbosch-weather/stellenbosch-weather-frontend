@@ -1,7 +1,7 @@
 'use strict';
 
 const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const stations = {lcao:'LCAO', sb:'Sonbesie', elsenburg:'Elsenburg', mm:'M&M original', ee:'E&E',
+const stations = {lcao:'LCAO', sb:'Sonbesie', elsenburg:'Elsenburg', tnk:'Stellenbosch (TNK)', mm:'M&M original', ee:'E&E',
     mr:'M&M replacement', rm:'R-M research gauge', dc:'DC (Noordwal-Oos)'};
 const firstSonbesieMonth = '2026-10';
 const key = (year, i) => year + '-' + String(i + 1).padStart(2,'0');
@@ -16,7 +16,7 @@ function stationRows(year, id, data, current) {
         const value = id === 'sb' && date < firstSonbesieMonth ? null : row?.value ?? null;
         if (value == null || date >= current) return {value, complete:false};
         if (id === 'lcao') return {value, complete:!row.provisional};
-        if (id === 'sb' || id === 'dc') return {value, complete:row.complete === true};
+        if (id === 'sb' || id === 'dc' || id === 'tnk' || (id === 'elsenburg' && date < '1995-09')) return {value, complete:row.complete === true};
         const days = new Date(Date.UTC(year, i+1, 0)).getUTCDate();
         const expected = id === 'elsenburg' ? (date < '2012-05' ? 1 : days) : days * 1440;
         return {value, complete:row.coverage === expected};
@@ -25,7 +25,7 @@ function stationRows(year, id, data, current) {
 
 // Select a single complete station for the table. Chart series stay independent.
 function displayMonth(rows) {
-    for (const id of ['sb','lcao','elsenburg','mm','ee','mr','rm','dc']) {
+    for (const id of ['sb','lcao','tnk','elsenburg','mm','ee','mr','rm','dc']) {
         const row = rows[id];
         if (!row?.complete || row.value == null) continue;
         return {value:row.value, source:stations[id]};
@@ -105,14 +105,18 @@ async function rainfall() {
         return res.json();
     }
     const reference = {}, errors = [];
-    const [refResult,oldResult,localResult,dcResult] = await Promise.allSettled([
-        read('archive.php'),read('legacy.json'),read('sonbesie.php'),read('/api/dc-rainfall.json')
+    const [refResult,oldResult,localResult,dcResult,ghcnResult] = await Promise.allSettled([
+        read('archive.php'),read('legacy.json'),read('sonbesie.php'),read('/api/dc-rainfall.json'),read('ghcn.json')
     ]);
     const sb = localResult.value ?? {};
     const legacy = oldResult.value ?? {};
     for (const r of refResult.value ?? []) {
         if (r.values.Rain_mm != null) reference[r.time.slice(0,7)] = {value:Number(r.values.Rain_mm),provisional:r.provisional};
     }
+    if (ghcnResult.value) {
+        legacy.tnk = ghcnResult.value.tnk;
+        legacy.elsenburg = {...ghcnResult.value.elsenburg, ...legacy.elsenburg};
+    } else errors.push('Historical NOAA rainfall unavailable.');
     legacy.dc = {};
     for (const [month,value] of Object.entries(dcResult.value ?? {})) {
         legacy.dc[month] = {value,complete:true};
@@ -154,7 +158,7 @@ async function rainfall() {
     }
     const selected = Number(new URLSearchParams(location.search).get('year'));
     const data = {...legacy, sb, lcao:reference};
-    for(let year=now;year>=1995;year--) {
+    for(let year=now;year>=1878;year--) {
         const series = Object.keys(stations).map(id => ({
             id, rows:stationRows(year, id, data[id] ?? {}, current)
         })).filter(s => s.rows.some(m => m.value != null));
@@ -173,7 +177,12 @@ async function rainfall() {
         });
         row.innerHTML='<th scope="row"><button aria-expanded="false" aria-label="'+year+'">'+year+'</button></th>'+
             cells.join('')+'<td>'+fmt(sum)+(partial && sum!=null?'*':'')+'</td>';
-        row.onclick=()=>toggle(row,year,series);
+        if (series.length) {
+            row.onclick=()=>toggle(row,year,series);
+        } else {
+            row.querySelector('button').disabled=true;
+            row.style.cursor='default';
+        }
         if(year===selected) row.click();
     }
 }

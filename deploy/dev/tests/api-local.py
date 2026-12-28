@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as folder:
                     break
             except OSError:
                 time.sleep(.05)
-        assert len(json.loads(request('stations/', 200))) == 8
+        assert len(json.loads(request('stations/', 200))) == 9
         request('stations/', 405, b'{}')
         assert json.loads(request('current/', 500)) == {'error': 'Unable to complete request.'}
         assert 'RuntimeException' in (site / 'var/log/php_errors.log').read_text()
@@ -130,6 +130,14 @@ with tempfile.TemporaryDirectory() as folder:
                     digest.update(line)
             assert lines == 90542  # header plus one row per reading
             print('Three-month export passed, CSV SHA-256:', digest.hexdigest())
+        for station, code, count in [('tnk', 'SF000216550', 38506), ('elsenburg', 'SF000215910', 25446)]:
+            body = json.dumps(dict(agree='yes', email='test@example.com', file=station)).encode()
+            with zipfile.ZipFile(io.BytesIO(request('download/', 200, body))) as archive:
+                assert b'CC0' in archive.read('README.txt')
+                rows = archive.read(code + '.csv').splitlines()
+                assert len(rows) == count + 1
+                if station == 'elsenburg':
+                    assert rows[24] == b'1903-01-24,,253.9,,O,I'
         # Read-only archive larger than the PHP memory limit, with output buffering enabled.
         large = site / 'SB_TMin_2010-2020.zip'
         with zipfile.ZipFile(large, 'w') as archive:

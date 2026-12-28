@@ -30,7 +30,8 @@ function logDownload($time, $postData, $email)
 function downloadFile($file)
 {
     $name = ARCHIVES[$file];
-    $root = private_directory(loadSettings()['paths']['data_dumps']);
+    $root = isset(GHCN_ARCHIVES[$file]) ? private_directory(application_root() . '/resources')
+        : private_directory(loadSettings()['paths']['data_dumps']);
     $path = $root . '/' . $name;
     clearstatcache(true, $path);
     if (is_link($path) || !is_file($path) || realpath($path) !== $path || !is_readable($path)) {

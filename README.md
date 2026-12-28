@@ -117,7 +117,7 @@ describe history and summaries. Station definitions and permitted statistics
 live in `app/stations.php`. Keep the source mappings in `app/observations.php`
 aligned. Run `python3 deploy/dev/tests/catalogue.py` and
 `bash deploy/dev/tests/integration.sh` from the project root. The latter
-requires PyMySQL and uses disposable fixtures for all eight stations. Install Python jsonschema
+requires PyMySQL and uses disposable fixtures for all nine stations. Install Python jsonschema
 4.18+ for additional response validation. The local README sample contains
 only Sonbesie and the download log.
 
@@ -146,7 +146,7 @@ Only serve `public/`. The HTML pages include referrer and basic content policies
 Additional browser headers use `public/.htaccess` with mod_headers and
 AllowOverride FileInfo. See the rollout checks below before deployment.
 
-Minute-resolution history accepts up to seven days. Elsenburg and LCAO histories and all summaries accept up to 366 days, with shorter limits for fine intervals. Downloads require an application/json POST
+Minute-resolution history accepts up to seven days. TNK, Elsenburg and LCAO histories and all summaries accept up to 366 days, with shorter limits for fine intervals. Downloads require an application/json POST
 of at most 4096 bytes with agreement and email, plus either an archive ID or
 a range of at most 93 days. Times are Unix seconds. Split longer exports into
 separate requests. Keep archive files as regular files under the configured
@@ -247,3 +247,45 @@ free. It creates and stops a disposable MariaDB container using synthetic
 data. Set WEATHER_TEST_PHP73=1 to also test with the local PHP 7.3 image.
 Dependabot checks pip and Actions weekly. Update chart script versions and
 SHA-384 integrity attributes together on all pages that include them.
+
+## Historical daily rainfall
+
+The fixed [NOAA GHCN-Daily distribution on AWS](https://registry.opendata.aws/noaa-ghcn/)
+is published by NOAA NODD under CC0 1.0. This is the source of the TNK
+and historical Elsenburg archives. The university's Elsenburg records
+from September 1995 retain their PDDL terms. Read the licence per series.
+
+Rebuild the reviewed 2026-12-28 snapshot from the project root with Python 3.
+The importer checks SHA-256 digests before writing either station. If NOAA
+revises the files, compare the observations, coverage and flags before
+updating the expected digests and access date.
+
+```sh
+folder=$(mktemp -d)
+for id in SF000215910 SF000216550; do
+    curl -fsSL "https://noaa-ghcn-pds.s3.amazonaws.com/csv/by_station/$id.csv" -o "$folder/$id.csv"
+done
+python3 deploy/import-ghcn.py "$folder"
+php deploy/dev/tests/ghcn.php
+node deploy/dev/tests/rainfall.cjs
+```
+
+Keep both ZIPs under resources/ and public/rainfall/ghcn.json together.
+PHP reads the ZIPs directly for history, summaries and bulk downloads.
+No migration, cron job or copy to data-dumps is needed. Each CSV retains
+reported rainfall and NOAA flags. Only readings with an empty quality
+flag contribute to sums. January 1903 at Elsenburg is incomplete because
+24 January failed the climatological outlier check. The rainfall table
+prefers TNK for the historical period and uses complete Elsenburg months
+where TNK is absent. Use the individual stations for climate analysis.
+
+### TNK location
+
+TNK means Tronk (jail). NOAA lists 33.93° S, 18.87° E and 122 m.
+The [Stellenbosch Heritage Foundation](https://www.stellenboschheritage.co.za/property/theological-seminary)
+dates demolition of the jail adjoining the seminary to 1905.
+[National Archives record ZA SAB URU_1253_79_1](https://www.nationalarchives.gov.za/search-the-collections?field_end_date_date=&field_start_date_date=&items_per_page=10&page=798541&search_api_views_fulltext=&search_api_views_fulltext_op=AND)
+identifies the new gaol block between Ryneveld, Muller and Andringa streets.
+The catalogue entry is undated. The [present prison](https://maps.app.goo.gl/xPp8GS5YiEg1ycKB7)
+fits that description. Neither source documents the gauge installation
+or any moves over 1878–1985. Keep the NOAA coordinates approximate.

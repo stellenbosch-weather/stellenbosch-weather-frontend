@@ -85,7 +85,7 @@
             Data may be downloaded free of charge, subject to the conditions of use listed below:
 
             <ul>
-                <li>This weather and solar data is made available under the <br>
+                <li>Except for the NOAA archives below, these downloads are made available under the <br>
                     <b>Open Data Commons Public Domain Dedication and License (PDDL) v1.0</b> <br>
                     for which the full text can be found
                     <a href="http://opendatacommons.org/licenses/pddl/1.0/" target="_blank">here</a>
@@ -156,7 +156,16 @@
     <div class="row mt-5 mb-5">
         <div class="col">
             <h2 id="archives">Legacy data sets</h2>
-            <p>See the <a href="/api/#stations">eight-station catalogue</a> for units, dates and quality notes. R-M is experimental and has uncertain accuracy. R-M and Elsenburg (PDDL v1.0) are available through the <a href="/api/">Data API</a>.</p>
+            <p>See the <a href="/api/#stations">station catalogue</a> for units, dates and quality notes. R-M is experimental and has uncertain accuracy. R-M and the 1995–2014 Elsenburg records (PDDL v1.0) are available through the <a href="/api/">Data API</a>.</p>
+            <h3 class="h5" id="ghcn">Historical daily rainfall</h3>
+            <p>Derived from <a href="https://registry.opendata.aws/noaa-ghcn/">NOAA GHCN-Daily</a> under
+                <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>.
+                Each ZIP contains a CSV in millimetres, original flags and source notes.
+                Missing days are omitted. Failed quality checks leave Rain_mm blank and retain Reported_mm.</p>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('tnk')">Stellenbosch TNK · 1878–1985</button>
+                <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('elsenburg')">Elsenburg · 1903–1950 and 1968–1989</button>
+            </div>
             <div class="spinner-border ms-1 d-none" role="status" id="downloadFileSpinner">
                 <span class="visually-hidden">Loading...</span>
             </div>

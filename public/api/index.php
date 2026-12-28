@@ -30,12 +30,19 @@ foreach ($stations as $s) {
             'temporalCoverage' => $period['start'] . '/' . ($period['end'] ?? '..'),
             'variableMeasured' => array_column($s['fields'], 'description'),
         ];
+        if (isset($period['source_url'])) {
+            $dataset['isBasedOn'] = $period['source_url'];
+            $dataset['variableMeasured'] = [$s['fields']['Rain_mm']['description']];
+        } elseif ($s['id'] === 'elsenburg') {
+            $dataset['variableMeasured'] = array_column(array_diff_key($s['fields'], ['Rain_mm' => true]), 'description');
+        }
         if (isset($s['source_url'])) {
             unset($dataset['license']);
             $dataset['creator'] = ['@type' => 'Organization', 'name' => $s['name']];
             $dataset['isBasedOn'] = $s['source_url'];
         }
         foreach ($s['access'] as $path) {
+            if ($path === '/download/' && $s['id'] === 'elsenburg' && !isset($period['source_url'])) continue;
             $dataset['distribution'][] = $path === '/download/'
                 ? ['@type' => 'DataDownload', 'url' => $base . $path, 'encodingFormat' => 'application/zip',
                    'description' => 'Request archive ' . $s['archive'] . ' using the download form.']
@@ -55,7 +62,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script defer src="/analytics.js"></script>
 <title>Weather data and API · Stellenbosch Weather</title>
-<meta name="description" content="Explore eight weather stations in and around Stellenbosch. Read Sonbesie observations, find historical archives and check sensor units and coverage.">
+<meta name="description" content="Explore nine weather stations in and around Stellenbosch. Read Sonbesie observations, find historical archives and check sensor units and coverage.">
 <link rel="canonical" href="https://weather.sun.ac.za/api/">
 <link rel="stylesheet" href="/site.css">
 <link rel="stylesheet" href="/api/guide.css?v=20261227d">
@@ -78,7 +85,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 </nav>
 <main>
 <h1>Weather data and API</h1>
-<p>Explore eight stations in and around Stellenbosch, South Africa.</p>
+<p>Explore nine stations in and around Stellenbosch, South Africa.</p>
 <nav aria-label="On this page"><a href="#observations">Read observations</a><a href="#analysis">Summaries</a><a href="#stations">Stations and fields</a>
 <a href="#mcp">Connect an AI assistant</a><a href="#exports">Bulk downloads</a><a href="/api/openapi.json">OpenAPI JSON</a></nav>
 <section id="observations">
@@ -86,7 +93,7 @@ header('Referrer-Policy: strict-origin-when-cross-origin');
 <p>Use HTTPS GET without an API key. <a href="/api/current/">Current conditions</a> returns
 the latest minute recorded on the Civil Engineering roof. Check <code>TimeStamp</code> for freshness.
 If the current route returns <code>false</code>, the table has no records.
-Only Sonbesie offers current conditions. All eight stations offer history and summaries.</p>
+Only Sonbesie offers current conditions. All nine stations offer history and summaries.</p>
 <pre><code>curl -fsS https://weather.sun.ac.za/api/current/</code></pre>
 <p>In the history example below, <code>"TimeStamp":"2026-10-14 14:00:00"</code> and <code>"AirTC_Avg":"19.33"</code>
 mean a one-minute average air temperature of 19.33 °C at 14:00 South African Standard Time
@@ -111,7 +118,7 @@ Read <code>properties.timeseries</code> for predicted values, <code>properties.m
 for units and <code>data_source</code> for cache status. Times ending in Z use UTC.</p>
 </section>
 <section id="analysis">
-<h2>History and summaries for all eight stations</h2>
+<h2>History and summaries for all nine stations</h2>
 <p>For comparisons and derived metrics, retrieve each period separately and calculate results locally. Check coverage and units first.</p>
 <p>Choose a <a href="#stations">station ID and fields</a>. Adding <code>station</code> or
 <code>fields</code> to history switches from the original array to an object containing
@@ -127,6 +134,17 @@ The first and last periods are clipped to your request. All observation times us
 including converted Noordwal-Oos readings. Elsenburg uses calendar dates at local midnight.
 Select its monthly records by month-end date and split requests at 1 May 2012.
 Elsenburg history allows 366 days. Its summaries cannot be finer than the source.</p>
+<h3>Historical rainfall from NOAA</h3>
+<p>Query <code>tnk</code> (1878–1985) or <code>elsenburg</code> (1903–1950 and 1968–1989) for
+<code>Rain_mm</code>. Use signed Unix seconds for dates before 1970 and fixed UTC+02:00 midnight
+for these calendar dates. Request up to 366 days at a time. Split Elsenburg requests at
+1 September 1995 and 1 May 2012. Use <code>Rain</code> for the university records from 1995.</p>
+<p>History includes <code>reported_mm</code> and NOAA measurement, quality and source flags
+(<code>m_flag</code>, <code>q_flag</code>, <code>s_flag</code>). Failed checks yield null rainfall
+and incomplete summaries. Missing dates have no history row.</p>
+<p>TNK stands for Tronk (jail). The <a href="https://maps.app.goo.gl/xPp8GS5YiEg1ycKB7">Muller Street prison</a>
+is a likely later site. The <a href="https://www.stellenboschheritage.co.za/property/theological-seminary">earlier jail by the Drostdy</a>
+was demolished in 1905. The gauge location across the full record remains uncertain.</p>
 <h3>La Colline Observatory rainfall</h3>
 <p>Use <code>station=lcao</code> and <code>fields=Rain_mm</code> for
 <a href="https://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall">La Colline Observatory (LCAO)</a>
@@ -168,7 +186,7 @@ timeout. Respect <code>Retry-After</code> on 429 or 503.</p>
 </section>
 <section id="stations">
 <h2>Stations and fields</h2>
-<p><a href="/api/stations/">GET /api/stations/</a> lists all eight stations. Expand a station for field names,
+<p><a href="/api/stations/">GET /api/stations/</a> lists all nine stations. Expand a station for field names,
 units and quality notes. Dates mark recorded coverage and may include gaps. Davis recording intervals vary. Check each record’s arcint field.
 A dash means the unit
 is unverified or inapplicable. A listed field may be missing for some or all observations.</p>
@@ -184,6 +202,9 @@ is unverified or inapplicable. A listed field may be missing for some or all obs
 <p><?= escape($s['location']) ?> · <?= escape($s['instrument']) ?></p>
 <?php foreach ($s['series'] as $period): ?>
 <p><?= escape($period['start']) ?> to <?= escape($period['end'] ?? 'present') ?> · <?= escape($period['cadence']) ?>
+<?php if (isset($period['source_url'])): ?>
+ · <a href="<?= escape($period['source_url']) ?>">NOAA GHCN-Daily</a> · <a href="<?= escape($period['license']) ?>">CC0</a>
+<?php elseif ($s['id'] === 'elsenburg'): ?> · PDDL v1.0<?php endif ?>
  · Source time zone <?= escape($s['source_timezone'] ?? '— calendar dates') ?></p>
 <p><a href="<?= escape(example_path('/api/history/', $s, $period)) ?>">First day of records</a>
  · <a href="<?= escape(example_path('/api/summary/', $s, $period)) ?>">Summary for that date</a></p>
@@ -191,7 +212,7 @@ is unverified or inapplicable. A listed field may be missing for some or all obs
 <p class="note"><?= escape($s['quality']) ?></p>
 <?php if (isset($s['archive'])): ?>
 <p><a href="/download/#archives">Request ZIP</a> · Archive ID <code><?= escape($s['archive']) ?></code>
-<?= $s['id'] === 'sb' ? '(2010–2020)' : '' ?></p>
+<?= $s['id'] === 'sb' ? '(2010–2020)' : (in_array($s['id'], ['tnk', 'elsenburg'], true) ? '(NOAA rainfall only)' : '') ?></p>
 <?php endif ?>
 <table><caption><?= escape($s['name']) ?> measurement dictionary</caption>
 <thead><tr><th>Field</th><th>Meaning</th><th>Unit</th></tr></thead>
@@ -232,7 +253,7 @@ minutes, any gaps and a link to the readings.</p>
 <code>get_station_information</code> for site conditions and <code>list_measurements</code>
 for field names and units.</li>
 <li>Use <code>get_current_weather</code> for Sonbesie. Check the reading time and stale flag.</li>
-<li>For any of the eight stations use <code>get_weather_history</code> for up to 240 records
+<li>For any of the nine stations use <code>get_weather_history</code> for up to 240 records
 or <code>get_weather_summary</code> for up to 120 periods. Select one to six fields.
 For large results, shorten the range or group by a longer interval.</li>
 </ul>
@@ -244,7 +265,7 @@ Use the <a href="/download/">download page</a> for bulk exports.</p>
 <h2>Bulk downloads and terms</h2>
 <p>Stellenbosch University publishes its seven station datasets under
 <a href="/docs/ODC_PDDL.pdf">Open Data Commons PDDL v1.0 (PDF)</a>. Attribution is appreciated.
-LCAO rainfall and the external forecast are separate. Check reuse terms with their providers. Check quality and completeness before using the data.</p>
+Historical TNK and pre-1995 Elsenburg rainfall are derived from <a href="https://registry.opendata.aws/noaa-ghcn/">NOAA GHCN-Daily (CC0 1.0)</a>. LCAO rainfall and the external forecast are separate. Check reuse terms with their providers. Check quality and completeness before using the data.</p>
 <p>Use the <a href="/download/">download form</a> for a Sonbesie CSV in a ZIP or a fixed station archive.
 The form requires an email address and agreement to the terms. The server logs the email, IP address and request.</p>
 <p>After agreeing, POST up to 4096 bytes of <code>application/json</code> to <code>/api/download/</code>.

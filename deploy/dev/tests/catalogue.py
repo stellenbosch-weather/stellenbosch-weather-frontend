@@ -12,20 +12,20 @@ page = subprocess.check_output(['php', 'public/api/index.php'], text=True)
 graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page).group(1))
 assert graph['@context'] == 'https://schema.org'
 datasets = graph['@graph']
-assert len(datasets) == len({d['@id'] for d in datasets}) == 9
+assert len(datasets) == len({d['@id'] for d in datasets}) == 12
 
 source = """require 'app/stations.php'; require 'app/validation.php';
 echo json_encode([station_catalogue(),array_keys(ARCHIVES)]);"""
 catalogue, archives = json.loads(subprocess.check_output(['php', '-r', source]))
 stations = {s['id']: s for s in catalogue}
-assert len(catalogue) == 8 and set(stations) == {'sb', 'mm', 'ee', 'dc', 'mr', 'rm', 'elsenburg', 'lcao'}
+assert len(catalogue) == 9 and set(stations) == {'sb', 'mm', 'ee', 'dc', 'mr', 'rm', 'elsenburg', 'lcao', 'tnk'}
 assert set(stations) == set(schemas['Station']['properties']['id']['enum'])
 assert set(archives) == {s['archive'] for s in catalogue if 'archive' in s}
 assert set(archives) == set(schemas['Station']['properties']['archive']['enum'])
 assert set(stations['sb']['fields']) == set(schemas['Observation']['properties'])
 assert 'uncertain' in stations['rm']['quality']
 assert stations['dc']['source_timezone'] == 'UTC'
-assert [p['cadence'] for p in stations['elsenburg']['series']] == ['monthly', 'daily']
+assert [p['cadence'] for p in stations['elsenburg']['series']] == ['daily', 'daily', 'monthly', 'daily']
 assert all({'/api/history/', '/api/summary/'} <= set(s['access']) for s in catalogue)
 for station in catalogue:
     key = station['id']
@@ -35,7 +35,12 @@ for station in catalogue:
     assert len(series) == len(station['series'])
     for dataset, period in zip(series, station['series']):
         assert dataset['@type'] == 'Dataset'
-        if key == 'lcao':
+        fields = station['fields'].copy()
+        if 'source_url' in period:
+            assert dataset['license'] == period['license'] == 'https://creativecommons.org/publicdomain/zero/1.0/'
+            assert dataset['isBasedOn'] == period['source_url']
+            fields = {'Rain_mm': fields['Rain_mm']}
+        elif key == 'lcao':
             assert station['license'] is period['license'] is None and 'license' not in dataset
             assert dataset['isBasedOn'] == station['source_url']
             assert dataset['creator']['name'] == station['name']
@@ -43,6 +48,9 @@ for station in catalogue:
             assert dataset['license'] == period['license'] == 'https://weather.sun.ac.za/docs/ODC_PDDL.pdf'
         assert dataset['temporalCoverage'] == period['start'] + '/' + (period['end'] or '..')
         assert station['quality'] in dataset['description']
-        assert len(dataset.get('distribution', [])) == len(station['access'])
-        assert dataset['variableMeasured'] == [f['description'] for f in station['fields'].values()]
+        legacy = key == 'elsenburg' and 'source_url' not in period
+        if legacy:
+            del fields['Rain_mm']
+        assert len(dataset.get('distribution', [])) == len(station['access']) - int(legacy)
+        assert dataset['variableMeasured'] == [f['description'] for f in fields.values()]
 print('Station catalogue and dataset checks passed.')

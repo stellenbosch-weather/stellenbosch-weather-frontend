@@ -30,7 +30,7 @@ def verify_counters(root, site, base, request):
     stations = report('--by-station', '--daily')
     for channel in ['api', 'mcp']:
         assert {r['station'] for r in stations if r['channel'] == channel and r['success']} == {
-            'sb', 'mm', 'mr', 'dc', 'ee', 'rm', 'elsenburg', 'lcao'}
+            'sb', 'mm', 'mr', 'dc', 'ee', 'rm', 'elsenburg', 'lcao', 'tnk'}
     catalogue = lookup('api', 'stations')
     assert catalogue['disabled'] >= 2 and catalogue['excluded'] == 4 and catalogue['dropped'] == 2
     assert lookup('api', 'current')['server_error'] >= 1

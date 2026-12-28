@@ -23,6 +23,9 @@ tr>th:first-child {text-align:left}
 section {padding:1rem}
 .lcao {--series:#2869b0}
 .sb {--series:#008274}
+.tnk {--series:#12669b}
+.year button:disabled {cursor:default}
+.year button:disabled:before {visibility:hidden}
 .elsenburg {--series:#d67820}
 .mm {--series:#7952a1}
 .ee {--series:#008274}

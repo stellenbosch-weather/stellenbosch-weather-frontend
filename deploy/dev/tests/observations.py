@@ -63,6 +63,16 @@ def check_observations(request, base, site, env):
     assert rm['data'][0]['duplicates'] == 1 and rm['data'][0]['values']['Rain_mm']['sum'] is None
     assert rm['data'][0]['values']['Humidity']['valid'] == 1
     assert abs(rm['data'][1]['values']['Rain_mm']['sum'] - 1.51) < .001
+    early = read('tnk', 'Rain_mm', '1878-10-01', 'monthly', 31)
+    assert early['data'][0]['values']['Rain_mm']['sum'] == 111.2
+    assert early['data'][0]['expected'] == 31 and early['timezone'] == '+02:00'
+    assert read('tnk', 'Rain_mm', '1954-07-01', 'monthly', 31)['data'][0]['samples'] == 0
+    flagged = read('elsenburg', 'Rain_mm', '1903-01-24', None)['data'][0]
+    assert flagged['q_flag'] == 'O' and flagged['reported_mm'] == '253.9' and flagged['values']['Rain_mm'] is None
+    january = read('elsenburg', 'Rain_mm', '1903-01-01', 'monthly', 31)['data'][0]['values']['Rain_mm']
+    assert january['valid'] == 30 and not january['complete'] and january['sum'] == 193.8
+    read('elsenburg', 'AveT', '1903-01-01', status=400)
+    read('elsenburg', 'Rain_mm', '2012-05-01', status=400)
     read('elsenburg', 'AveT', '2012-04-01', status=400)
     read('elsenburg', 'AveT', '2012-04-30', 'monthly', 2, 400)
     e = read('elsenburg', 'AveT', '2012-04-01', 'monthly', 30)

@@ -1,7 +1,11 @@
 <?php
 const HISTORY_DAYS = 7;
 const EXPORT_DAYS = 93;
-const ARCHIVES = [
+const GHCN_ARCHIVES = [
+    'tnk' => 'SF000216550.zip',
+    'elsenburg' => 'SF000215910.zip',
+];
+const ARCHIVES = GHCN_ARCHIVES + [
     'dc' => 'Weather_decingel.zip',
     'mr' => 'Weather_mmroof.zip',
     'ee' => 'WeatherEE.zip',
@@ -9,12 +13,12 @@ const ARCHIVES = [
     'sb20102020' => 'SB_TMin_2010-2020.zip'
 ];
 
-function reading_range($input, $days) {
+function reading_range($input, $days, $historical = false) {
     $times = [];
     foreach (['start', 'end'] as $key) {
         $value = $input[$key] ?? null;
         if ((!is_string($value) && !is_int($value)) ||
-            !preg_match('/^[0-9]{1,10}$/D', (string)$value)) {
+            !preg_match($historical ? '/^-?[0-9]{1,10}$/D' : '/^[0-9]{1,10}$/D', (string)$value)) {
             throw new InvalidArgumentException('Invalid timestamp values provided.');
         }
         $times[] = (int)$value;

@@ -1,4 +1,7 @@
 <?php
+const GHCN_LICENSE = 'https://creativecommons.org/publicdomain/zero/1.0/';
+const GHCN_SOURCE = 'https://registry.opendata.aws/noaa-ghcn/';
+
 // Public metadata only. Keep this independent of the internal station registry.
 // Only expose calculations supported by the field definition. Unverified
 // counters, compass directions and diagnostic codes still have availability.
@@ -10,7 +13,7 @@ function station_statistics($id, $key) {
         'rm' => ['Temperature', 'Humidity'],
         'elsenburg' => ['AveT', 'Tx', 'Tn', 'U2'],
     ];
-    if ((in_array($id, ['lcao', 'dc'], true) && $key === 'Rain_mm') ||
+    if ((in_array($id, ['lcao', 'dc', 'tnk', 'elsenburg'], true) && $key === 'Rain_mm') ||
         ($id === 'sb' && $key === 'Rain_1_Tot') ||
         ($id === 'rm' && in_array($key, ['Rain_mm', 'Tips'], true))) {
         return 'sum';
@@ -160,12 +163,22 @@ function station_catalogue() {
             'quality' => 'Monthly rainfall supplied by La Colline Observatory. Dates label the first day of each month. Open months are provisional. January to July 2004 lack confirmed coverage. Credit LCAO and check reuse terms with the observatory.',
             'fields' => ['Rain_mm' => ['Monthly rainfall', 'mm']],
         ],
+        'tnk' => [
+            'name' => 'Stellenbosch (TNK)', 'location' => 'Stellenbosch, Western Cape (33.93° S, 18.87° E, 122 m)',
+            'instrument' => 'Rain gauge', 'archive' => 'tnk',
+            'series' => [['1878-10-01', '1985-12-31', 'daily']],
+            'quality' => 'TNK means Tronk (jail). NOAA GHCN-Daily SF000216550 coordinates are approximate. The exact gauge site and any moves are unverified. Missing dates are omitted.',
+            'fields' => ['Rain_mm' => ['Daily rainfall', 'mm']],
+        ],
         'elsenburg' => [
+            'archive' => 'elsenburg',
             'name' => 'Elsenburg', 'location' => 'Elsenburg, Western Cape',
             'instrument' => 'Professional agricultural weather station',
-            'series' => [['1995-09-30', '2012-04-30', 'monthly'], ['2012-05-01', '2014-06-30', 'daily']],
-            'quality' => 'Monthly records use month-end dates. April 1998, December 1999 through March 2001 and September 2013 are missing. Some zeros may be placeholders. Units and aggregation methods need confirmation.',
+            'series' => [['1903-01-01', '1950-12-31', 'daily'], ['1968-01-01', '1989-08-31', 'daily'],
+                         ['1995-09-30', '2012-04-30', 'monthly'], ['2012-05-01', '2014-06-30', 'daily']],
+            'quality' => 'NOAA GHCN-Daily SF000215910 provides Rain_mm only through August 1989. The flagged 24 January 1903 value is excluded. From September 1995 use Rain. Monthly records use month-end dates. April 1998, December 1999 through March 2001 and September 2013 are missing. Some zeros may be placeholders. Units and aggregation methods need confirmation.',
             'fields' => [
+                'Rain_mm' => ['Daily rainfall (NOAA only, through August 1989)', 'mm'],
                 'Tx' => ['Maximum temperature statistic', null], 'Tn' => ['Minimum temperature statistic', null],
                 'AveT' => ['Average temperature', null], 'Rain' => ['Rainfall', null],
                 'Rs' => ['Solar radiation', null], 'U2' => ['Wind speed', null],
@@ -182,15 +195,19 @@ function station_catalogue() {
     $catalogue = [];
     foreach ($stations as $id => $station) {
         $station['id'] = $id;
-        $station['license'] = $id === 'lcao' ? null : 'https://weather.sun.ac.za/docs/ODC_PDDL.pdf';
-        $station['source_timezone'] = $id === 'dc' ? 'UTC' : (in_array($id, ['elsenburg', 'lcao'], true) ? null : 'Africa/Johannesburg');
+        $pddl = 'https://weather.sun.ac.za/docs/ODC_PDDL.pdf';
+        $station['license'] = in_array($id, ['lcao', 'elsenburg'], true) ? null : ($id === 'tnk' ? GHCN_LICENSE : $pddl);
+        $station['source_timezone'] = $id === 'dc' ? 'UTC' : (in_array($id, ['elsenburg', 'lcao', 'tnk'], true) ? null : 'Africa/Johannesburg');
         $station['access'] = isset($station['archive']) ? ['/download/'] : [];
         $station['access'][] = '/api/history/';
         $station['access'][] = '/api/summary/';
         if ($id === 'sb') $station['access'][] = '/api/current/';
         foreach ($station['series'] as &$series) {
             list($start, $end, $cadence) = $series;
-            $series = compact('start', 'end', 'cadence') + ['license' => $station['license']];
+            $ghcn = $id === 'tnk' || ($id === 'elsenburg' && $start < '1995-09-01');
+            $license = $ghcn ? GHCN_LICENSE : ($id === 'elsenburg' ? $pddl : $station['license']);
+            $series = compact('start', 'end', 'cadence', 'license');
+            if ($ghcn) $series['source_url'] = GHCN_SOURCE;
         }
         unset($series);
         foreach ($station['fields'] as $key => $pair) {

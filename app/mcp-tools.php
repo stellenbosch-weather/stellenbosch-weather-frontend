@@ -41,7 +41,7 @@ function weather_tools() {
     };
     $brief = array_intersect_key($station['properties'], array_flip(['id', 'name', 'location', 'series', 'quality']));
     $add('list_stations', 'Find stations by calendar year and measurement name or description. Coverage can have gaps. Never combine stations silently.',
-        mcp_object(['year' => ['type' => 'integer', 'minimum' => 1900, 'maximum' => 2100],
+        mcp_object(['year' => ['type' => 'integer', 'minimum' => 1878, 'maximum' => 2100],
             'measurement' => $text + ['minLength' => 1, 'maxLength' => 80]], []),
         mcp_object(['stations' => ['type' => 'array', 'items' => mcp_object($brief)]]));
     $select = mcp_object(['station_id' => $id]);
@@ -55,10 +55,10 @@ function weather_tools() {
             'age_seconds' => ['type' => 'integer'], 'stale' => ['type' => 'boolean'],
             'reading' => ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'number', 'null']]],
             'daily_units' => ['type' => 'object', 'additionalProperties' => $text]]));
-    $add('get_weather_history', 'Read up to 240 records in SAST. Use short windows (e.g. one hour for minute stations). Max 7 days, or 366 for Elsenburg, LCAO or DC Rain_mm alone. Use summaries for larger results.',
+    $add('get_weather_history', 'Read up to 240 records in SAST. Use short windows (e.g. one hour for minute stations). Max 7 days, or 366 for TNK, Elsenburg, LCAO or DC Rain_mm alone. Use summaries for larger results.',
         mcp_object($query, $required), $schemas['RawSeries']);
     $query['interval'] = $schemas['SummarySeries']['properties']['interval'];
-    $add('get_weather_summary', 'Up to 120 calendar periods within 366 days. Report valid counts and coverage. Null is unknown, never zero. Sum sb Rain_1_Tot, rm Rain_mm or Tips, and lcao or dc Rain_mm. Request dc Rain_mm alone. LCAO and reconstructed DC totals use month starts and monthly or yearly intervals. Split Elsenburg at 2012-05-01.',
+    $add('get_weather_summary', 'Up to 120 calendar periods within 366 days. Report valid counts and coverage. Null is unknown, never zero. Sum sb Rain_1_Tot, rm Rain_mm or Tips, and Rain_mm for tnk, pre-1995 elsenburg, lcao or dc. Request dc Rain_mm alone. LCAO and reconstructed DC totals use month starts and monthly or yearly intervals. Split Elsenburg at 1995-09-01 and 2012-05-01.',
         mcp_object($query, $required), $schemas['SummarySeries']);
     return $tools;
 }
@@ -115,8 +115,10 @@ function mcp_weather_result($name, $args) {
         foreach ($stations as $s) {
             if (isset($args['year'])) {
                 $year = $args['year'];
-                $last = end($s['series'])['end'] ?? date('Y-m-d');
-                if ($year < (int)substr($s['series'][0]['start'], 0, 4) || $year > (int)substr($last, 0, 4)) continue;
+                if (!array_filter($s['series'], function ($period) use ($year) {
+                    return $year >= (int)substr($period['start'], 0, 4)
+                        && $year <= (int)substr($period['end'] ?? date('Y-m-d'), 0, 4);
+                })) continue;
             }
             if (isset($args['measurement'])) {
                 $found = false;
