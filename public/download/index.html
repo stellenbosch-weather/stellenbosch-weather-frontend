@@ -156,16 +156,7 @@
     <div class="row mt-5 mb-5">
         <div class="col">
             <h2 id="archives">Legacy data sets</h2>
-            <p>See the <a href="/api/#stations">station catalogue</a> for units, dates and quality notes. R-M is experimental and has uncertain accuracy. R-M and the 1995–2014 Elsenburg records (PDDL v1.0) are available through the <a href="/api/">Data API</a>.</p>
-            <h3 class="h5" id="ghcn">Historical daily rainfall</h3>
-            <p>Derived from <a href="https://registry.opendata.aws/noaa-ghcn/">NOAA GHCN-Daily</a> under
-                <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>.
-                Each ZIP contains a CSV in millimetres, original flags and source notes.
-                Missing days are omitted. Failed quality checks leave Rain_mm blank and retain Reported_mm.</p>
-            <div class="d-flex flex-wrap gap-2 mb-3">
-                <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('tnk')">Stellenbosch TNK · 1878–1985</button>
-                <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('elsenburg')">Elsenburg · 1903–1950 and 1968–1989</button>
-            </div>
+            <p>See the <a href="/api/#stations">station catalogue</a> for units and quality notes.</p>
             <div class="spinner-border ms-1 d-none" role="status" id="downloadFileSpinner">
                 <span class="visually-hidden">Loading...</span>
             </div>
@@ -183,7 +174,7 @@
                     <th>Location</th>
                     <th>From</th>
                     <th>To</th>
-                    <th>Download link</th>
+                    <th>Access</th>
                 </tr>
                 <tr>
                     <td data-label="Station" style="font-weight: bold;">S-B</td>
@@ -195,10 +186,21 @@
                     <td data-label="Location">Roof of the Civil Engineering building. Five storeys above ground.</td>
                     <td data-label="From">2010-05-24 17:02:00</td>
                     <td data-label="To">live</td>
-                    <td data-label="Download">
+                    <td data-label="Access">
                         <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('sb20102020')">2010-2020
                         </button>
                     </td>
+                </tr>
+                <tr>
+                    <td data-label="Station" style="font-weight: bold;">LCAO</td>
+                    <td data-label="Name">La Colline Observatory</td>
+                    <td data-label="Instrument">Manual rain gauge</td>
+                    <td data-label="Accuracy">Unknown</td>
+                    <td data-label="Comment">Monthly rainfall. The current month is provisional.</td>
+                    <td data-label="Location">La Colline, Stellenbosch</td>
+                    <td data-label="From">August 2004</td>
+                    <td data-label="To">Present</td>
+                    <td data-label="Access"><a href="https://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall">Rainfall table</a></td>
                 </tr>
                 <tr>
                     <td data-label="Station" style="font-weight: bold;">D-C</td>
@@ -211,7 +213,7 @@
                     <td data-label="Location">Private location on the Northeastern bank of the Eerste river. Two storeys above ground.</td>
                     <td data-label="From">2014-02-03 20:28:55</td>
                     <td data-label="To">2023-04-14 17:58:33</td>
-                    <td data-label="Download">
+                    <td data-label="Access">
                         <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('dc')">Download</button>
                     </td>
                 </tr>
@@ -226,7 +228,7 @@
                     </td>
                     <td data-label="From">2014-05-13 14:45:00</td>
                     <td data-label="To">2016-05-27 11:53:00</td>
-                    <td data-label="Download">
+                    <td data-label="Access">
                         <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('mr')">Download</button>
                     </td>
                 </tr>
@@ -242,7 +244,7 @@
                     </td>
                     <td data-label="From">2010-04-01 14:17:00</td>
                     <td data-label="To">2013-08-19 14:21:00</td>
-                    <td data-label="Download">
+                    <td data-label="Access">
                         <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('ee')">Download</button>
                     </td>
                 </tr>
@@ -257,11 +259,66 @@
                     </td>
                     <td data-label="From">2008-09-03 15:20:00</td>
                     <td data-label="To">2013-07-26 06:20:00</td>
-                    <td data-label="Download">
+                    <td data-label="Access">
                         <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('mm')">Download</button>
                     </td>
                 </tr>
-
+                <tr>
+                    <td data-label="Station" style="font-weight: bold;">R-M</td>
+                    <td data-label="Name">Research rainmeter</td>
+                    <td data-label="Instrument">Custom hand-calibrated rain gauge</td>
+                    <td data-label="Accuracy">Uncertain</td>
+                    <td data-label="Comment"><div>Experimental station with gaps and duplicate timestamps.
+                        <a href="/docs/ODC_PDDL.pdf">PDDL v1.0</a></div></td>
+                    <td data-label="Location">Satellite ground station, Electronic Engineering, Stellenbosch</td>
+                    <td data-label="From">2014-01-08</td>
+                    <td data-label="To">2015-02-11</td>
+                    <td data-label="Access"><a href="/api/">Data API</a></td>
+                </tr>
+                <tr>
+                    <td data-label="Station" style="font-weight: bold;">Elsenburg</td>
+                    <td data-label="Name">Elsenburg</td>
+                    <td data-label="Instrument">Agricultural weather station</td>
+                    <td data-label="Accuracy">Unknown</td>
+                    <td data-label="Comment"><div>Monthly weather records through April 2012, then daily records.
+                        <a href="/docs/ODC_PDDL.pdf">PDDL v1.0</a></div></td>
+                    <td data-label="Location">Elsenburg, Western Cape</td>
+                    <td data-label="From">1995-09-30</td>
+                    <td data-label="To">2014-06-30</td>
+                    <td data-label="Access"><a href="/api/">Data API</a></td>
+                </tr>
+                <tr id="ghcn">
+                    <td data-label="Station" style="font-weight: bold;">TNK</td>
+                    <td data-label="Name">Stellenbosch (Tronk)</td>
+                    <td data-label="Instrument">Rain gauge</td>
+                    <td data-label="Accuracy">Unknown</td>
+                    <td data-label="Comment"><div>
+                        Daily rainfall · <a href="https://registry.opendata.aws/noaa-ghcn/">NOAA GHCN-Daily</a>
+                        · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>
+                    </div></td>
+                    <td data-label="Location">Stellenbosch, Western Cape. Exact gauge site unverified.</td>
+                    <td data-label="From">1878-10-01</td>
+                    <td data-label="To">1985-12-31</td>
+                    <td data-label="Access">
+                        <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('tnk')" aria-label="Download Stellenbosch TNK daily rainfall">Download</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td data-label="Station" style="font-weight: bold;">Elsenburg</td>
+                    <td data-label="Name">Elsenburg</td>
+                    <td data-label="Instrument">Agricultural weather station</td>
+                    <td data-label="Accuracy">Unknown</td>
+                    <td data-label="Comment"><div>
+                        Daily rainfall · <a href="https://registry.opendata.aws/noaa-ghcn/">NOAA GHCN-Daily</a>
+                        · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a> No data for 1951–1967.
+                    </div></td>
+                    <td data-label="Location">Elsenburg, Western Cape</td>
+                    <td data-label="From">1903-01-01</td>
+                    <td data-label="To">1989-08-31</td>
+                    <td data-label="Access">
+                        <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('elsenburg')" aria-label="Download Elsenburg daily rainfall">Download</button>
+                    </td>
+                </tr>
             </table>
             </div>
         </div>
