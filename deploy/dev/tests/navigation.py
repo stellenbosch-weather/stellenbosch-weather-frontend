@@ -2,6 +2,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import unittest
+import subprocess
 
 PUBLIC = Path(__file__).resolve().parents[3] / 'public'
 MENU = [
@@ -48,14 +49,16 @@ class NavigationTest(unittest.TestCase):
     def test_site_menu(self):
         for url in [path for _, path in MENU if path.startswith('/')] + ['/api/']:
             with self.subTest(url=url):
-                page = PUBLIC / url.strip('/') / ('index.php' if url == '/api/' else 'index.html')
+                page = PUBLIC / url.strip('/') / ('index.php' if url in ('/api/', '/download/') else 'index.html')
                 menu = SiteMenu()
                 menu.feed(page.read_text(encoding='utf-8'))
                 self.assertEqual(menu.links, MENU)
                 self.assertEqual(menu.current, [] if url == '/api/' else [url])
                 self.assertNotIn('href="/analysis/', page.read_text())
                 if url == '/download/':
-                    self.assertIn('href="/api/">Data API</a>', page.read_text())
+                    rendered = subprocess.check_output(['php', str(page)], text=True)
+                    for station in ['rm', 'elsenburg']:
+                        self.assertIn(f'href="/api/#{station}">Data API</a>', rendered)
 
 
 if __name__ == '__main__':

@@ -89,11 +89,6 @@ async function downloadHistory() {
     const startTimestamp = new Date(startDate + 'T00:00:00+02:00').getTime();
     const endTimestamp = new Date(endDate + 'T23:59:59+02:00').getTime();
 
-    if (endTimestamp - startTimestamp > 93 * 86400000) {
-        downloadError('Choose a range of at most 93 days.');
-        return;
-    }
-
     const spinner = document.getElementById('downloadHistorySpinner');
     spinner.classList.remove('d-none');
     const spinnerText = document.getElementById('downloadHistoryText');

@@ -24,6 +24,7 @@ foreach ($stations as $s) {
             'url' => $url,
             'name' => $s['name'] . ' weather observations (' . $period['cadence'] . ')',
             'description' => $s['instrument'] . ' at ' . $s['location'] . '. Recording interval — ' . $period['cadence'] . '. ' . $s['quality'],
+            'citation' => $period['origin']['citation'],
             'publisher' => ['@type' => 'Organization', 'name' => 'Stellenbosch University'],
             'license' => $period['license'],
             'spatialCoverage' => ['@type' => 'Place', 'name' => $s['location'] . ', South Africa'],
@@ -42,7 +43,7 @@ foreach ($stations as $s) {
             $dataset['isBasedOn'] = $s['source_url'];
         }
         foreach ($s['access'] as $path) {
-            if ($path === '/download/' && $s['id'] === 'elsenburg' && !isset($period['source_url'])) continue;
+            if ($path === '/download/' && !isset($period['archive'])) continue;
             $dataset['distribution'][] = $path === '/download/'
                 ? ['@type' => 'DataDownload', 'url' => $base . $path, 'encodingFormat' => 'application/zip',
                    'description' => 'Request archive ' . $s['archive'] . ' using the download form.']
@@ -100,7 +101,7 @@ mean a one-minute average air temperature of 19.33 °C at 14:00 South African St
 (Africa/Johannesburg, UTC+02:00). Parse numeric strings only after checking for null.</p>
 <h3>Choose a time range</h3>
 <p><a href="/api/history/">History</a> returns an array in time order, defaulting to the last 24 hours.
-Pass both bounds as Unix seconds, up to 604800 seconds (seven days) apart. This example
+Pass both bounds as Unix seconds. This example
 requests 14:00 through 14:05 SAST on 14 October 2026.</p>
 <pre><code>curl -fsS 'https://weather.sun.ac.za/api/history/?start=1791979200&amp;end=1791979500'</code></pre>
 <p>Both time bounds are inclusive, so six readings are possible. Advance the next start by one
@@ -123,21 +124,20 @@ for units and <code>data_source</code> for cache status. Times ending in Z use U
 <p>Choose a <a href="#stations">station ID and fields</a>. Adding <code>station</code> or
 <code>fields</code> to history switches from the original array to an object containing
 station metadata, units, quality notes and a <code>data</code> array. Supply both Unix
-bounds. Select up to six comma-separated, case-sensitive field names. Omit fields for
+bounds. Select distinct comma-separated, case-sensitive field names. Omit fields for
 a small station-specific selection. Sonbesie is the default.</p>
 <p>For example, get November 2026 rainfall and mean temperature at Sonbesie.</p>
 <pre><code>curl -fsS 'https://weather.sun.ac.za/api/summary/?station=sb&amp;fields=Rain_1_Tot,AirTC_Avg&amp;interval=monthly&amp;start=1793484000&amp;end=1796075999'</code></pre>
-<p>Use <code>interval</code> to group by local calendar periods. Choose <code>minute</code>
-(less than 24 hours), <code>hourly</code> (less than 60 days), <code>daily</code> (default),
-<code>monthly</code> or <code>yearly</code>. Summaries allow up to 366 days between bounds.
+<p>Use <code>interval</code> to group by local calendar periods. Choose <code>minute</code>, <code>hourly</code>, <code>daily</code> (default),
+<code>monthly</code> or <code>yearly</code>.
 The first and last periods are clipped to your request. All observation times use SAST,
 including converted Noordwal-Oos readings. Elsenburg uses calendar dates at local midnight.
 Select its monthly records by month-end date and split requests at 1 May 2012.
-Elsenburg history allows 366 days. Its summaries cannot be finer than the source.</p>
+Elsenburg summaries cannot be finer than the source.</p>
 <h3>Historical rainfall from NOAA</h3>
 <p>Query <code>tnk</code> (1878–1985) or <code>elsenburg</code> (1903–1950 and 1968–1989) for
 <code>Rain_mm</code>. Use signed Unix seconds for dates before 1970 and fixed UTC+02:00 midnight
-for these calendar dates. Request up to 366 days at a time. Split Elsenburg requests at
+for these calendar dates. Split Elsenburg requests at
 1 September 1995 and 1 May 2012. Use <code>Rain</code> for the university records from 1995.</p>
 <p>History includes <code>reported_mm</code> and NOAA measurement, quality and source flags
 (<code>m_flag</code>, <code>q_flag</code>, <code>s_flag</code>). Failed checks yield null rainfall
@@ -149,7 +149,7 @@ was demolished in 1905. The gauge location across the full record remains uncert
 <p>Use <code>station=lcao</code> and <code>fields=Rain_mm</code> for
 <a href="https://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall">La Colline Observatory (LCAO)</a>
 monthly totals in mm. We check the full table daily. Select months by their first day at midnight SAST.
-History accepts up to 366 days. Summaries support monthly (default) and yearly totals.
+Summaries support monthly (default) and yearly totals.
 A <code>provisional</code> total includes a month still open at the last successful check (<code>checked_at</code> in UTC).
 These are separate measurements from Sonbesie.</p>
 <pre><code>curl -fsS 'https://weather.sun.ac.za/api/history/?station=lcao&amp;fields=Rain_mm&amp;start=1793484000&amp;end=1796075999'</code></pre>
@@ -158,7 +158,7 @@ These are separate measurements from Sonbesie.</p>
 <a href="/api/dc-rainfall.json">26 reconstructed monthly totals</a> from Noordwal-Oos.
 These are differences between cumulative readings near the start and end of each local month.
 The millimetre scale is inferred. Unreliable months and unconfirmed dry months are omitted.
-Coverage measures available monthly totals. History accepts 366 days and uses first-of-month dates.
+Coverage measures available monthly totals. History uses first-of-month dates.
 Summaries are monthly by default or yearly. The original <code>Rain</code>, <code>RainDay</code>
 and <code>RainHr</code> counters are unchanged and should never be summed.</p>
 <h3>Check the result before using it</h3>
@@ -180,9 +180,15 @@ value in the requested window. Compare with <code>generated_at</code> and
 <code>age_seconds_at_generation</code> (null for date-only or empty results).
 Cached summaries may be one minute old for recent data or 15 minutes for older periods.</li>
 </ul>
-<p>Station queries allow 60 requests per minute per client address bucket, two concurrent
-database reads, 11,000 rows and 4 MiB of data per response. Shorten the range on 413 or
-timeout. Respect <code>Retry-After</code> on 429 or 503.</p>
+<h3>Long queries and citations</h3>
+<p>Station history and summaries accept multi-year ranges. When <code>next_cursor</code> is present
+and non-null, repeat the same request with <code>cursor</code> set to that value. Append each
+page’s data in order. Keep the original bounds and continue until the cursor is null.
+The latest reading refers to the returned page. Respect <code>Retry-After</code> on 503.</p>
+<p>Credit the provider using <code>origin.citation</code> and link to <code>origin.url</code>
+where available. Check the series licence and processing notes before reuse.</p>
+<p>For example, request annual TNK rainfall for 1878–1985. Check completeness before comparing years.</p>
+<pre><code>curl -fsS 'https://weather.sun.ac.za/api/summary/?station=tnk&amp;fields=Rain_mm&amp;interval=yearly&amp;start=<?= strtotime('1878-01-01 00:00:00 +0200') ?>&amp;end=<?= strtotime('1985-12-31 23:59:59 +0200') ?>'</code></pre>
 </section>
 <section id="stations">
 <h2>Stations and fields</h2>
@@ -206,6 +212,10 @@ is unverified or inapplicable. A listed field may be missing for some or all obs
  · <a href="<?= escape($period['source_url']) ?>">NOAA GHCN-Daily</a> · <a href="<?= escape($period['license']) ?>">CC0</a>
 <?php elseif ($s['id'] === 'elsenburg'): ?> · PDDL v1.0<?php endif ?>
  · Source time zone <?= escape($s['source_timezone'] ?? '— calendar dates') ?></p>
+<p><?= escape($period['origin']['citation']) ?>
+<?php if ($period['origin']['url']): ?>
+ · <a href="<?= escape($period['origin']['url']) ?>">Original source</a>
+<?php endif ?></p>
 <p><a href="<?= escape(example_path('/api/history/', $s, $period)) ?>">First day of records</a>
  · <a href="<?= escape(example_path('/api/summary/', $s, $period)) ?>">Summary for that date</a></p>
 <?php endforeach ?>
@@ -253,12 +263,12 @@ minutes, any gaps and a link to the readings.</p>
 <code>get_station_information</code> for site conditions and <code>list_measurements</code>
 for field names and units.</li>
 <li>Use <code>get_current_weather</code> for Sonbesie. Check the reading time and stale flag.</li>
-<li>For any of the nine stations use <code>get_weather_history</code> for up to 240 records
-or <code>get_weather_summary</code> for up to 120 periods. Select one to six fields.
-For large results, shorten the range or group by a longer interval.</li>
+<li>Use <code>get_weather_history</code> for observations or <code>get_weather_summary</code>
+for calendar periods. Follow <code>next_cursor</code> as described above.</li>
+<li>Cite the original provider in <code>origin</code>. The <code>source</code> link reproduces
+the API query.</li>
 </ul>
-<p>The server shares the station API's request budget and limits each query result to 48 KiB
-before adding the source link and MCP formatting. It cannot submit forms or accept terms.
+<p>The MCP server cannot submit forms or accept terms.
 Use the <a href="/download/">download page</a> for bulk exports.</p>
 </section>
 <section id="exports">
@@ -270,7 +280,7 @@ Historical TNK and pre-1995 Elsenburg rainfall are derived from <a href="https:/
 The form requires an email address and agreement to the terms. The server logs the email, IP address and request.</p>
 <p>After agreeing, POST up to 4096 bytes of <code>application/json</code> to <code>/api/download/</code>.
 Send <code>email</code>, <code>agree</code> set to <code>"yes"</code> and either a <code>file</code>
-archive ID or inclusive <code>start</code> and <code>end</code> Unix seconds up to 93 days apart.
+archive ID or inclusive <code>start</code> and <code>end</code> Unix seconds.
 Only Sonbesie supports date ranges. A 204 response means no data.</p>
 <h3>Handling errors</h3>
 <p>Check the HTTP status before reading JSON or saving a ZIP. Errors include an <code>error</code> message.

@@ -1,8 +1,33 @@
 <?php
+require_once __DIR__ . '/archives.php';
 const GHCN_LICENSE = 'https://creativecommons.org/publicdomain/zero/1.0/';
 const GHCN_SOURCE = 'https://registry.opendata.aws/noaa-ghcn/';
 
-// Public metadata only. Keep this independent of the internal station registry.
+// Provenance belongs to a series. Elsenburg has two independent providers.
+function series_origin($station, $ghcn) {
+    $id = $station['id'];
+    if ($ghcn) {
+        $code = basename(GHCN_ARCHIVES[$id], '.zip');
+        return [
+            'provider' => 'NOAA GHCN-Daily',
+            'url' => 'https://noaa-ghcn-pds.s3.amazonaws.com/csv/by_station/' . $code . '.csv',
+            'citation' => "Menne et al. (2012), GHCN-Daily, $code, doi:10.7289/V5D21VHZ",
+            'retrieved' => '2026-12-28',
+            'processing' => 'Rainfall converted to mm. Missing days omitted. Failed values retained only in Reported_mm.',
+        ];
+    }
+    if ($id === 'lcao') {
+        return ['provider' => 'La Colline Observatory', 'url' => $station['source_url'],
+            'citation' => 'La Colline Observatory, monthly rainfall totals, Stellenbosch',
+            'retrieved' => null, 'processing' => 'Monthly totals as published. Check checked_at and provisional on each record. Confirm reuse terms with LCAO.'];
+    }
+    $provider = $id === 'sb' ? 'Stellenbosch University, Mechanical and Mechatronic Engineering' : $station['name'];
+    return ['provider' => $provider, 'url' => null,
+        'citation' => $provider . ($id === 'sb' ? ', Sonbesie' : '') . ', weather records via Stellenbosch Weather',
+        'retrieved' => null, 'processing' => $id === 'dc' ? 'UTC converted to SAST. Rain_mm is reconstructed from the cumulative counter.' : 'Station records. See quality notes for limitations.'];
+}
+
+
 // Only expose calculations supported by the field definition. Unverified
 // counters, compass directions and diagnostic codes still have availability.
 function station_statistics($id, $key) {
@@ -63,13 +88,11 @@ function station_catalogue() {
         'ET' => ['Evapotranspiration', 'mm'],
     ];
     $thw = ['Temperature, humidity and wind index', '°C'];
-    $roof = 'Mechanical Engineering solar laboratory roof, Stellenbosch';
+    $registry = json_decode(file_get_contents(__DIR__ . '/station-registry.json'), true, 8, JSON_THROW_ON_ERROR);
     $interval = 'Read arcint for each record. Davis archives include 1, 10 and 15 minute intervals.';
     $stations = [
         'sb' => [
-            'name' => 'Sonbesie',
-            'location' => 'Civil Engineering roof, Stellenbosch',
-            'instrument' => 'Campbell Scientific CR1000',
+            'comment' => 'Solar and weather sensors.',
             'series' => [['2010-05-24', null, 'minute']],
             'archive' => 'sb20102020',
             'quality' => 'Sun and shadow sensors changed from CMP6 to CMP11 on 6 February 2012. Rainfall is reliable from the first recorded rain measurements in October 2026. Earlier records lack rainfall. Verify the scale of tracker and shadow channels before comparing irradiance.',
@@ -99,32 +122,26 @@ function station_catalogue() {
             ],
         ],
         'mm' => [
-            'name' => 'M&M original', 'location' => $roof,
-            'instrument' => 'Wired Davis Vantage Pro',
+            'name' => 'M&M original', 'comment' => 'Extra solar and UV sensors.',
             'series' => [['2008-09-03', '2013-07-26', 'variable']],
             'archive' => 'mm', 'quality' => $interval . ' Includes solar and UV sensors.',
             'fields' => $davis + $solar + ['THW' => $thw],
         ],
         'ee' => [
-            'name' => 'Elektries en Elektronies',
-            'location' => 'High voltage laboratory roof, Electronic Engineering, Stellenbosch',
-            'instrument' => 'Wireless Davis Vantage Pro',
+            'comment' => 'No solar sensor. Intermittent reception.',
             'series' => [['2010-04-01', '2013-08-19', 'variable']],
             'archive' => 'ee', 'quality' => 'Intermittent wireless reception. No solar sensor. ' . $interval,
             'fields' => $davis + ['THWindex' => $thw],
         ],
         'mr' => [
-            'name' => 'M&M replacement', 'location' => $roof,
-            'instrument' => 'Wireless Davis Vantage Pro',
+            'name' => 'M&M replacement', 'comment' => 'Replacement weather station.',
             'series' => [['2014-05-13', '2016-05-27', 'variable']],
             'archive' => 'mr', 'quality' => 'Separate instrument from M&M original. ' . $interval,
             'fields' => $davis + $solar + ['THWindex' => $thw,
                 'temp2nd' => ['Secondary temperature', null], 'hum2nd' => ['Secondary humidity', null]],
         ],
         'dc' => [
-            'name' => 'Noordwal-Oos',
-            'location' => 'Northeastern bank of the Eerste River, Stellenbosch',
-            'instrument' => 'Orion Weather Science WS3036',
+            'accuracy' => 'Low', 'comment' => 'Inadequate radiation shielding may bias temperature.',
             'series' => [['2014-02-03', '2023-04-14', 'approximately one minute']],
             'archive' => 'dc',
             'quality' => 'Low accuracy. Inadequate radiation shielding may bias temperature. Source timestamps use UTC. Rain_mm is an approximate monthly reconstruction from the cumulative Rain counter. Request it alone. Units are inferred. Missing or unreliable months are omitted. Raw counter fields are unchanged.',
@@ -142,9 +159,8 @@ function station_catalogue() {
             ],
         ],
         'rm' => [
-            'name' => 'R-M research rainmeter',
-            'location' => 'Satellite ground station, Electronic Engineering, Stellenbosch',
-            'instrument' => 'Custom hand-calibrated gauge',
+            'name' => 'R-M research rainmeter', 'instrument' => 'Custom hand-calibrated gauge',
+            'accuracy' => 'Uncertain', 'comment' => 'Experimental station with gaps and duplicate timestamps.',
             'series' => [['2014-01-08', '2015-02-11', 'approximately one minute']],
             'quality' => 'Experimental research station. Accuracy is uncertain. There are long gaps, duplicate timestamps and suspect temperature and humidity values. The radiation shield changed on 20 March 2014. Stored rain equals 1.51 mm per tip. Physical calibration is unverified.',
             'fields' => [
@@ -156,6 +172,7 @@ function station_catalogue() {
             ],
         ],
         'lcao' => [
+            'code' => 'LCAO', 'accuracy' => 'Unknown', 'comment' => 'Monthly rainfall. The current month is provisional.',
             'name' => 'La Colline Observatory (LCAO)', 'location' => 'La Colline, Stellenbosch',
             'instrument' => 'Manual rain gauge',
             'source_url' => 'https://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall',
@@ -164,6 +181,7 @@ function station_catalogue() {
             'fields' => ['Rain_mm' => ['Monthly rainfall', 'mm']],
         ],
         'tnk' => [
+            'code' => 'TNK', 'accuracy' => 'Unknown', 'comment' => 'Daily rainfall.',
             'name' => 'Stellenbosch (TNK)', 'location' => 'Stellenbosch, Western Cape (33.93° S, 18.87° E, 122 m)',
             'instrument' => 'Rain gauge', 'archive' => 'tnk',
             'series' => [['1878-10-01', '1985-12-31', 'daily']],
@@ -171,6 +189,7 @@ function station_catalogue() {
             'fields' => ['Rain_mm' => ['Daily rainfall', 'mm']],
         ],
         'elsenburg' => [
+            'code' => 'Elsenburg', 'accuracy' => 'Unknown', 'comment' => 'Monthly through April 2012, then daily.',
             'archive' => 'elsenburg',
             'name' => 'Elsenburg', 'location' => 'Elsenburg, Western Cape',
             'instrument' => 'Professional agricultural weather station',
@@ -194,6 +213,8 @@ function station_catalogue() {
     ];
     $catalogue = [];
     foreach ($stations as $id => $station) {
+        // Reviewed public corrections take precedence over historical registry ratings.
+        $station += $registry[$id] ?? [];
         $station['id'] = $id;
         $pddl = 'https://weather.sun.ac.za/docs/ODC_PDDL.pdf';
         $station['license'] = in_array($id, ['lcao', 'elsenburg'], true) ? null : ($id === 'tnk' ? GHCN_LICENSE : $pddl);
@@ -207,6 +228,10 @@ function station_catalogue() {
             $ghcn = $id === 'tnk' || ($id === 'elsenburg' && $start < '1995-09-01');
             $license = $ghcn ? GHCN_LICENSE : ($id === 'elsenburg' ? $pddl : $station['license']);
             $series = compact('start', 'end', 'cadence', 'license');
+            $series['origin'] = series_origin($station, $ghcn);
+            if (isset($station['archive']) && ($id !== 'elsenburg' || $ghcn)) {
+                $series['archive'] = $station['archive'];
+            }
             if ($ghcn) $series['source_url'] = GHCN_SOURCE;
         }
         unset($series);

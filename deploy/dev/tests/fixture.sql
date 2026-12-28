@@ -55,3 +55,7 @@ FROM (
 ALTER TABLE SB_TMin ADD COLUMN Rain_1_Accumulated DOUBLE NULL;
 CREATE TABLE SB_TDaily (TimeStamp DATETIME PRIMARY KEY, Rain_1_Tot DOUBLE);
 INSERT INTO SB_TDaily SELECT TIMESTAMPADD(DAY,seq,'2026-11-01 00:00:00'),0.1 FROM seq_1_to_30;
+
+-- Force a page break inside a run of duplicated timestamps, ordered by ID.
+INSERT INTO Weather_rainmeter
+SELECT seq+100, '2014-06-01 12:00:00', seq, 50 FROM seq_1_to_1000;

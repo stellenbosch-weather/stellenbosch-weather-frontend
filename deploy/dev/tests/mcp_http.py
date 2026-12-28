@@ -83,9 +83,6 @@ def check_mcp(base, cache, request):
     assert 'uncertain' in call('get_station_information', {'station_id': 'rm'})['station']['quality']
     assert call('list_measurements', {'station_id': 'sb'})['fields']['Rain_1_Tot']['unit'] == 'mm'
     assert call('get_current_weather', {})['reading'] == json.loads(request('current/', 200))
-    # Separate transport and discovery calls from the expanded parity suite.
-    for counter in cache.glob("reads-*.count"):
-        counter.unlink()
     for station, field, day in [('sb', 'AirTC_Avg', '2024-02-01'), ('mm', 'tempout', '2011-02-01'),
                                 ('ee', 'tempout', '2011-02-01'), ('mr', 'tempout', '2014-06-13'),
                                 ('dc', 'Temperature', '2014-02-03'), ('dc', 'Rain_mm', '2017-08-01'), ('rm', 'Rain_mm', '2014-02-03'),
@@ -100,26 +97,43 @@ def check_mcp(base, cache, request):
             link = urlsplit(output['source'])
             api = json.loads(request(link.path[len('/api/'):] + '?' + link.query, 200))
             assert output['data'] == api['data'] and output['station'] == api['station']
-    # Isolate validation requests from the station parity suite in the temporary site.
-    for counter in cache.glob("reads-*.count"):
-        counter.unlink()
     missing = dict(station_id='sb', fields=['Rain_1_Tot'], start='2024-09-01', end='2024-09-30', interval='monthly')
     rain = call('get_weather_summary', missing)['data'][0]['values']['Rain_1_Tot']
     assert rain['sum'] is None and rain['complete'] is False and rain['coverage_percent'] == 0
     for extra in [dict(fields=['foo']), dict(station_id='other'), dict(email='test'),
                   dict(start='2024-02-31'), dict(fields=['Date,Time']), dict(fields=[None])]:
         call('get_weather_summary', dict(missing, **extra), True)
-    call('get_weather_history', dict(station_id='sb', fields=['Rain_1_Tot'],
-                                     start='2024-02-01', end='2024-02-01'), True)
-    for counter in cache.glob('reads-*.count'):
-        counter.unlink()
+    args = dict(station_id='sb', fields=['Rain_1_Tot'], start='2024-02-01', end='2024-02-01')
+    times = []
+    while True:
+        page = call('get_weather_history', args)
+        times.extend(row['time'] for row in page['data'])
+        if page['next_cursor'] is None:
+            break
+        args['cursor'] = page['next_cursor']
+    assert len(times) == len(set(times)) == 1440
+    args = dict(station_id='rm', fields=['Rain_mm'], start='2014-06-01', end='2014-06-01')
+    first = call('get_weather_history', args)
+    assert first['next_cursor']
+    second = call('get_weather_history', dict(args, cursor=first['next_cursor']))
+    assert second['next_cursor'] is None
+    assert [int(r['values']['Rain_mm']) for r in first['data'] + second['data']] == list(range(1, 1001))
+    args = dict(station_id='tnk', fields=['Rain_mm'], interval='yearly', start='1878-01-01', end='1985-12-31')
+    century = call('get_weather_summary', args)
+    assert len(century['data']) == 108 and century['next_cursor'] is None
+    assert century['origin']['provider'] == 'NOAA GHCN-Daily'
+    assert 'SF000216550' in century['origin']['url']
+    call('get_weather_summary', dict(args, cursor='wrong'), True)
+    args['interval'] = 'monthly'
+    first = call('get_weather_summary', args)
+    assert len(first['data']) > 120 and first['next_cursor']
+    second = call('get_weather_summary', dict(args, cursor=first['next_cursor']))
+    assert first['data'][-1]['end'][:7] != second['data'][0]['start'][:7]
+    assert second['data'][0]['start'].endswith('01T00:00:00+02:00')
     assert 'get_weather_analysis' not in tools
     assert post('tools/call', {'name': 'get_weather_analysis'})['error']['code'] == -32602
     metrics = ''.join(p.read_text() for p in cache.glob('mcp-metrics-*'))
     assert 'get_weather_history' in metrics and 'test-1' not in metrics and '127.0.0.1' not in metrics
     print('Stateless MCP transport and nine-station API parity passed.')
     if os.getenv('MCP_CLIENT_PYTHON'):
-        # A fresh test client must have its own budget in this temporary site.
-        for counter in cache.glob('reads-*.count'):
-            counter.unlink()
         subprocess.run([os.environ['MCP_CLIENT_PYTHON'], str(pathlib.Path(__file__).with_name('mcp_sdk.py')), url], check=True)

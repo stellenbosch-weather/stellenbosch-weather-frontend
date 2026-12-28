@@ -1,7 +1,6 @@
 """Station-aware endpoints against the disposable MariaDB fixtures."""
 import concurrent.futures
 import fcntl
-import hashlib
 import socket
 import subprocess
 import datetime as dt
@@ -24,10 +23,10 @@ def check_observations(request, base, site, env):
 
     request('current/?station=rm', 400)
     request('summary/', 400)
-    request('summary/?start=0&end=31708800', 400)
-    request('summary/?start=0&end=86400&interval=minute', 400)
+    assert len(json.loads(request('summary/?fields=AirTC_Avg&start=0&end=31708800', 200))['data']) == 368
+    assert len(json.loads(request('summary/?fields=AirTC_Avg&start=0&end=86400&interval=minute', 200))['data']) == 1441
     request('history/?station[]=mm&start=0&end=1', 400)
-    request('history/?station=mm&fields=tempout&start=0&end=604801', 400)
+    request('history/?station=mm&fields=tempout&start=0&end=604801', 200)
     for station, fields in [('x', 'tempout'), ('mm', 'Rain_mm'), ('ee', 'tempout,tempout')]:
         read(station, fields, '2011-02-01', status=400)
     for station, expected, temperature in [('mm', 144, 19), ('ee', 1440, 25), ('mr', 96, 7.7)]:
@@ -63,6 +62,10 @@ def check_observations(request, base, site, env):
     assert rm['data'][0]['duplicates'] == 1 and rm['data'][0]['values']['Rain_mm']['sum'] is None
     assert rm['data'][0]['values']['Humidity']['valid'] == 1
     assert abs(rm['data'][1]['values']['Rain_mm']['sum'] - 1.51) < .001
+    long_series = read('sb', 'AirTC_Avg', '2022-12-31', 'yearly', 368)
+    assert [r['samples'] for r in long_series['data']] == [0, 525600, 0]
+    assert long_series['next_cursor'] is None
+    assert len(read('tnk', 'Rain_mm', '1878-10-01', None, 365*35)['data']) > 11000
     early = read('tnk', 'Rain_mm', '1878-10-01', 'monthly', 31)
     assert early['data'][0]['values']['Rain_mm']['sum'] == 111.2
     assert early['data'][0]['expected'] == 31 and early['timezone'] == '+02:00'
@@ -157,9 +160,3 @@ def check_observations(request, base, site, env):
     finally:
         worker.terminate()
         worker.wait()
-    key = hashlib.sha256(b'127.0.0.1').hexdigest()[:3]
-    counter = cache / ('reads-' + key + '.count')
-    if time.time() % 60 > 59:
-        time.sleep(1)
-    counter.write_text(json.dumps([int(time.time() // 60), 60]))
-    read('sb', 'Rain_1_Tot', '2024-02-01', status=429)

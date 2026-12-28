@@ -88,14 +88,11 @@ with tempfile.TemporaryDirectory() as folder:
             ga4_http.enable(site, base, request)
             from mcp_http import check_mcp
             check_mcp(base, cache, request)
-            # Isolate the rate budget of the two test suites.
-            for counter in cache.glob('reads-*.count'):
-                counter.unlink()
             from observations import check_observations
             check_observations(request, base, site, env)
         assert json.loads(request('health/', 503))['status'] == 'critical'
         assert len(json.loads(request('history/?start=1794261600&end=1794347999', 200))) == 1440
-        request('history/?start=0&end=700000', 400)
+        assert json.loads(request('history/?start=0&end=700000', 200)) == []
         request('download/', 405)
         request('download/', 413, b' ' * 4097)
         assert json.loads(request('forecast/', 200))['data_source'] == 'cache'

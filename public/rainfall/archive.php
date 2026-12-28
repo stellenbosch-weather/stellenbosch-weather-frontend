@@ -4,11 +4,6 @@ require_once __DIR__ . '/../../app/cors.php';
 require_once __DIR__ . '/../../app/observations.php';
 require_method(['GET', 'HEAD']);
 header('Content-Type: application/json');
-try {
-    check_read_rate();
-} catch (ObservationError $error) {
-    api_error($error->getCode(), $error->getMessage());
-}
 $slot = try_slot('observations', 2);
 if (!$slot) busy_response();
 date_default_timezone_set('Africa/Johannesburg');

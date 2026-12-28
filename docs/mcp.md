@@ -30,10 +30,14 @@ are restricted to the weather site and the local development origin.
   clients must supply explicit fields and dates for historical tools.
   Dates without times span full SAST days. Offset timestamps have inclusive
   bounds. Query examples and quality guidance are in the API guide.
-- All parsed MCP requests share the station API's 60-per-minute address
-  bucket. Request bodies are bounded at 16 KiB. Current and uncached
-  historical reads share the two database slots. Results include source
-  links. Never ask users to send personal details to tools.
+- For long ranges, repeat the same tool arguments with `cursor` set to
+  `next_cursor` until null. Keep the original start and end. For example,
+  request `get_weather_summary` with station_id `tnk`, fields `["Rain_mm"]`,
+  start `1878-01-01`, end `1985-12-31` and interval `yearly`.
+- Cite `origin.citation` and the provider URL where available. The `source`
+  link reproduces the HTTP query. Discovery exposes origin per series.
+- Request bodies are bounded at 16 KiB. Current and uncached historical
+  reads share two work slots. Never ask users to send personal details to tools.
 
 ## Local verification
 
@@ -86,4 +90,4 @@ milliseconds. See the [local usage report](analytics.md#local-operational-counte
 for station breakdowns, latency, rate limits and GA4 queue counts. Files rotate by
 weekday on the next request. Busy locks can skip samples. No request bodies,
 arguments, client IDs or addresses are stored in these counters. Existing
-server access logs and API rate counters follow their own policies.
+server access logs follow their own retention policy.

@@ -53,4 +53,17 @@ for station in catalogue:
             del fields['Rain_mm']
         assert len(dataset.get('distribution', [])) == len(station['access']) - int(legacy)
         assert dataset['variableMeasured'] == [f['description'] for f in fields.values()]
+download = subprocess.check_output(['php', 'public/download/index.php'], text=True)
+assert set(re.findall(r"downloadFile\('([a-z0-9]+)'\)", download)) == set(archives)
+assert download.count('data-label="Station"') == 10
+assert download.count('id="ghcn"') == 1
+assert stations['lcao']['source_url'] in download
+assert stations['rm']['accuracy'] == 'Uncertain' and stations['dc']['accuracy'] == 'Low'
+assert [p['origin']['provider'] for p in stations['elsenburg']['series']] == [
+    'NOAA GHCN-Daily', 'NOAA GHCN-Daily', 'Elsenburg', 'Elsenburg']
+registry = json.loads(Path('app/station-registry.json').read_text())
+for key, row in registry.items():
+    assert set(row) == {'name', 'code', 'location', 'instrument', 'accuracy'}
+    assert stations[key]['code'] == row['code']
+    assert stations[key]['location'] == row['location']
 print('Station catalogue and dataset checks passed.')

@@ -34,7 +34,7 @@ if (!checkdnsrr($domain, 'MX') && !checkdnsrr($domain, 'A')) {
 if (isset($request['file'])) {
     downloadFile($request['file']);
 } else {
-    list($start, $end) = reading_range($request, EXPORT_DAYS);
+    list($start, $end) = reading_range($request);
     downloadHistory($start, $end);
 }
 

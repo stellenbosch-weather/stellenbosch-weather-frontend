@@ -4,8 +4,8 @@ const vm = require('node:vm');
 const path = require('node:path');
 
 const read = file => fs.readFileSync(path.resolve(__dirname, '../../../public', file), 'utf8');
-for (const page of ['index.html', ...['graphs', 'forecasts', 'about', 'download', 'rainfall']
-    .map(name => name + '/index.html'), 'api/index.php']) {
+for (const page of ['index.html', ...['graphs', 'forecasts', 'about', 'rainfall']
+    .map(name => name + '/index.html'), 'api/index.php', 'download/index.php']) {
     const html = read(page);
     assert.equal(html.split('src="/analytics.js"').length, 2, page);
     assert.doesNotMatch(html, /gtag\(/);

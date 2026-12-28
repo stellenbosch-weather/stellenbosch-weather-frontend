@@ -27,7 +27,6 @@ try {
             $reply = rpc_error(null, -32700, 'Parse error.', 400);
         } else {
             if (is_string($request->id ?? null) || is_int($request->id ?? null)) $id = $request->id;
-            check_read_rate();
             $reply = mcp_dispatch($request, $metric);
         }
     }

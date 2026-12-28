@@ -1,3 +1,16 @@
+<?php
+require_once __DIR__ . '/../../app/stations.php';
+header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') header('Strict-Transport-Security: max-age=86400');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header("Content-Security-Policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'");
+header('Cache-Control: no-cache');
+function h($text) {
+    return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -130,7 +143,6 @@
             <h2>Sonbesie</h2>
             There are large gaps in the Sonbesie data, especially in 2024 and 2025.
             Downloading data from the Sonbesie can cause a significant load on the database.
-            Each download can cover up to 93 days.
 
             <div class="mb-3">
                 <label for="startDate" class="form-label">Start Date</label>
@@ -176,149 +188,62 @@
                     <th>To</th>
                     <th>Access</th>
                 </tr>
-                <tr>
-                    <td data-label="Station" style="font-weight: bold;">S-B</td>
-                    <td data-label="Name">Sonbesie</td>
-                    <td data-label="Instrument">Campbell Scientific CR1000</td>
-                    <td data-label="Accuracy" style="color: green; font-weight: bold;">Very Good</td>
-                    <td data-label="Comment">Datalogger connected to a range of high-quality solar and weather sensors
-                    </td>
-                    <td data-label="Location">Roof of the Civil Engineering building. Five storeys above ground.</td>
-                    <td data-label="From">2010-05-24 17:02:00</td>
-                    <td data-label="To">live</td>
-                    <td data-label="Access">
-                        <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('sb20102020')">2010-2020
-                        </button>
-                    </td>
-                </tr>
-                <tr>
-                    <td data-label="Station" style="font-weight: bold;">LCAO</td>
-                    <td data-label="Name">La Colline Observatory</td>
-                    <td data-label="Instrument">Manual rain gauge</td>
-                    <td data-label="Accuracy">Unknown</td>
-                    <td data-label="Comment">Monthly rainfall. The current month is provisional.</td>
-                    <td data-label="Location">La Colline, Stellenbosch</td>
-                    <td data-label="From">August 2004</td>
-                    <td data-label="To">Present</td>
-                    <td data-label="Access"><a href="https://www.weather.lcao.co.za/index.php/Special_WeatherStatsRainfall">Rainfall table</a></td>
-                </tr>
-                <tr>
-                    <td data-label="Station" style="font-weight: bold;">D-C</td>
-                    <td data-label="Name">Noordwal-Oos</td>
-                    <td data-label="Instrument">Orion Weather Science WS3036</td>
-                    <td data-label="Accuracy" style="color: red; font-weight: bold;">Low</td>
-                    <td data-label="Comment">Inexpensive plastic weather station. Sensors are inaccurate. Radiation shield seems
-                        inadequate.
-                    </td>
-                    <td data-label="Location">Private location on the Northeastern bank of the Eerste river. Two storeys above ground.</td>
-                    <td data-label="From">2014-02-03 20:28:55</td>
-                    <td data-label="To">2023-04-14 17:58:33</td>
-                    <td data-label="Access">
-                        <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('dc')">Download</button>
-                    </td>
-                </tr>
-                <tr>
-                    <td data-label="Station" style="font-weight: bold;">M-R</td>
-                    <td data-label="Name">M&M solar lab roof (replacement)</td>
-                    <td data-label="Instrument">Wireless Davis Vantage Pro</td>
-                    <td data-label="Accuracy" style="color: black; font-weight: bold;">Good</td>
-                    <td data-label="Comment">Replacement weather station</td>
-                    <td data-label="Location">On the renewable energy roof lab, Mechanical Engineering. About 3 storeys
-                        above ground.
-                    </td>
-                    <td data-label="From">2014-05-13 14:45:00</td>
-                    <td data-label="To">2016-05-27 11:53:00</td>
-                    <td data-label="Access">
-                        <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('mr')">Download</button>
-                    </td>
-                </tr>
-                <tr>
-                    <td data-label="Station" style="font-weight: bold;">E&E</td>
-                    <td data-label="Name">Elektries en Elektronies</td>
-                    <td data-label="Instrument">Wireless Davis Vantage Pro</td>
-                    <td data-label="Accuracy" style="color: black; font-weight: bold;">Good</td>
-                    <td data-label="Comment">No solar sensor,
-                        intermittent wireless reception
-                    </td>
-                    <td data-label="Location">Roof of high voltage lab, Electronic Engineering. 6 storeys above ground.
-                    </td>
-                    <td data-label="From">2010-04-01 14:17:00</td>
-                    <td data-label="To">2013-08-19 14:21:00</td>
-                    <td data-label="Access">
-                        <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('ee')">Download</button>
-                    </td>
-                </tr>
-                <tr>
-                    <td data-label="Station" style="font-weight: bold;">M&M</td>
-                    <td data-label="Name">M&M solar lab roof (original)</td>
-                    <td data-label="Instrument">Wired Davis Vantage Pro</td>
-                    <td data-label="Accuracy" style="color: black; font-weight: bold;">Good</td>
-                    <td data-label="Comment">Extra Solar and UV sensors installed</td>
-                    <td data-label="Location">On the renewable energy roof lab, Mechanical Engineering. About 3 storeys
-                        above ground.
-                    </td>
-                    <td data-label="From">2008-09-03 15:20:00</td>
-                    <td data-label="To">2013-07-26 06:20:00</td>
-                    <td data-label="Access">
-                        <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('mm')">Download</button>
-                    </td>
-                </tr>
-                <tr>
-                    <td data-label="Station" style="font-weight: bold;">R-M</td>
-                    <td data-label="Name">Research rainmeter</td>
-                    <td data-label="Instrument">Custom hand-calibrated rain gauge</td>
-                    <td data-label="Accuracy">Uncertain</td>
-                    <td data-label="Comment"><div>Experimental station with gaps and duplicate timestamps.
-                        <a href="/docs/ODC_PDDL.pdf">PDDL v1.0</a></div></td>
-                    <td data-label="Location">Satellite ground station, Electronic Engineering, Stellenbosch</td>
-                    <td data-label="From">2014-01-08</td>
-                    <td data-label="To">2015-02-11</td>
-                    <td data-label="Access"><a href="/api/">Data API</a></td>
-                </tr>
-                <tr>
-                    <td data-label="Station" style="font-weight: bold;">Elsenburg</td>
-                    <td data-label="Name">Elsenburg</td>
-                    <td data-label="Instrument">Agricultural weather station</td>
-                    <td data-label="Accuracy">Unknown</td>
-                    <td data-label="Comment"><div>Monthly weather records through April 2012, then daily records.
-                        <a href="/docs/ODC_PDDL.pdf">PDDL v1.0</a></div></td>
-                    <td data-label="Location">Elsenburg, Western Cape</td>
-                    <td data-label="From">1995-09-30</td>
-                    <td data-label="To">2014-06-30</td>
-                    <td data-label="Access"><a href="/api/">Data API</a></td>
-                </tr>
-                <tr id="ghcn">
-                    <td data-label="Station" style="font-weight: bold;">TNK</td>
-                    <td data-label="Name">Stellenbosch (Tronk)</td>
-                    <td data-label="Instrument">Rain gauge</td>
-                    <td data-label="Accuracy">Unknown</td>
+<?php
+$stations = array_column(station_catalogue(), null, 'id');
+// Keep independent sources separate, but show gaps within one archive in a single row.
+$groups = [];
+$order = ['sb', 'lcao', 'dc', 'mr', 'ee', 'mm', 'rm', 'tnk', 'elsenburg'];
+foreach (array_unique(array_merge($order, array_keys($stations))) as $id) {
+    foreach ($stations[$id]['series'] as $period) {
+        $noaa = $period['license'] === GHCN_LICENSE;
+        $groups[$noaa ? 1 : 0][$id][] = $period;
+    }
+}
+foreach ($groups as $noaa => $group):
+    foreach ($group as $id => $periods):
+        $s = $stations[$id];
+        $first = $periods[0];
+        $last = end($periods);
+        $origin = $first['origin'];
+        $archive = $first['archive'] ?? null;
+        $colour = ['Very Good' => 'green', 'Low' => 'red'][$s['accuracy']] ?? 'inherit';
+?>
+                <tr<?= $id === 'tnk' ? ' id="ghcn"' : '' ?>>
+                    <td data-label="Station"><strong><?= h($s['code']) ?></strong></td>
+                    <td data-label="Name"><?= h($s['name']) ?></td>
+                    <td data-label="Instrument"><?= h($s['instrument']) ?></td>
+                    <td data-label="Accuracy" style="color: <?= $colour ?>"><?= h($s['accuracy']) ?></td>
                     <td data-label="Comment"><div>
-                        Daily rainfall · <a href="https://registry.opendata.aws/noaa-ghcn/">NOAA GHCN-Daily</a>
-                        · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>
+<?php if ($noaa): ?>
+                        Daily rainfall · <a href="<?= h($first['source_url']) ?>"><?= h($origin['provider']) ?></a>
+                        · <a href="<?= h($first['license']) ?>">CC0 1.0</a>
+<?php if (count($periods) > 1): ?>
+                        <?= implode(' and ', array_map(function ($p) {
+                            return substr($p['start'], 0, 4) . '–' . substr($p['end'], 0, 4);
+                        }, $periods)) ?>
+<?php endif ?>
+<?php else: ?>
+                        <?= h($s['comment']) ?>
+<?php if (!$archive && $first['license']): ?>
+                        <a href="/docs/ODC_PDDL.pdf">PDDL v1.0</a>
+<?php endif ?>
+<?php endif ?>
                     </div></td>
-                    <td data-label="Location">Stellenbosch, Western Cape. Exact gauge site unverified.</td>
-                    <td data-label="From">1878-10-01</td>
-                    <td data-label="To">1985-12-31</td>
+                    <td data-label="Location"><?= h($s['location']) ?></td>
+                    <td data-label="From"><?= h($first['start']) ?></td>
+                    <td data-label="To"><?= h($last['end'] ?? 'Present') ?></td>
                     <td data-label="Access">
-                        <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('tnk')" aria-label="Download Stellenbosch TNK daily rainfall">Download</button>
+<?php if ($archive): ?>
+                        <button type="button" class="btn btn-primary" disabled data-download
+                            onclick="downloadFile('<?= h($archive) ?>')" aria-label="Download <?= h($s['name']) ?><?= $noaa ? ' daily rainfall' : '' ?>"><?= $id === 'sb' ? '2010–2020' : 'Download' ?></button>
+<?php elseif ($origin['url']): ?>
+                        <a href="<?= h($origin['url']) ?>">Rainfall table</a>
+<?php else: ?>
+                        <a href="/api/#<?= h($id) ?>">Data API</a>
+<?php endif ?>
                     </td>
                 </tr>
-                <tr>
-                    <td data-label="Station" style="font-weight: bold;">Elsenburg</td>
-                    <td data-label="Name">Elsenburg</td>
-                    <td data-label="Instrument">Agricultural weather station</td>
-                    <td data-label="Accuracy">Unknown</td>
-                    <td data-label="Comment"><div>
-                        Daily rainfall · <a href="https://registry.opendata.aws/noaa-ghcn/">NOAA GHCN-Daily</a>
-                        · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a> No data for 1951–1967.
-                    </div></td>
-                    <td data-label="Location">Elsenburg, Western Cape</td>
-                    <td data-label="From">1903-01-01</td>
-                    <td data-label="To">1989-08-31</td>
-                    <td data-label="Access">
-                        <button type="button" class="btn btn-primary" disabled data-download onclick="downloadFile('elsenburg')" aria-label="Download Elsenburg daily rainfall">Download</button>
-                    </td>
-                </tr>
+<?php endforeach; endforeach ?>
             </table>
             </div>
         </div>

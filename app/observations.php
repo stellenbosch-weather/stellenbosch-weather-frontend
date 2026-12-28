@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/stations.php';
+require_once __DIR__ . '/file-observations.php';
+require_once __DIR__ . '/validation.php';
 require_once __DIR__ . '/database-connector.php';
 require_once __DIR__ . '/workload.php';
 
@@ -24,7 +26,7 @@ const PERIODS = [
 ];
 
 function observation_request($input, $summary) {
-    $allowed = ['station', 'fields', 'start', 'end'];
+    $allowed = ['station', 'fields', 'start', 'end', 'cursor'];
     if ($summary) $allowed[] = 'interval';
     if (array_diff(array_keys($input), $allowed) || array_filter($input, 'is_array')) {
         throw new InvalidArgumentException('Unexpected parameters. Use scalar values.');
@@ -33,9 +35,9 @@ function observation_request($input, $summary) {
     if (!isset(OBSERVATION_SOURCES[$id])) throw new InvalidArgumentException('Unknown station.');
     $station = array_column(station_catalogue(), null, 'id')[$id];
     $fields = explode(',', $input['fields'] ?? OBSERVATION_SOURCES[$id][2]);
-    if (count($fields) > 6 || count(array_unique($fields)) !== count($fields) ||
+    if (count(array_unique($fields)) !== count($fields) ||
         array_diff($fields, array_keys($station['fields']))) {
-        throw new InvalidArgumentException('Select up to six distinct field names from this station.');
+        throw new InvalidArgumentException('Select distinct field names from this station.');
     }
     $dcRain = $id === 'dc' && in_array('Rain_mm', $fields, true);
     if ($dcRain && count($fields) !== 1) {
@@ -43,15 +45,14 @@ function observation_request($input, $summary) {
     }
     $interval = $summary ? ($input['interval'] ?? ($id === 'lcao' || $dcRain ? 'monthly' : 'daily')) : 'raw';
     if ($summary && !isset(PERIODS[$interval])) throw new InvalidArgumentException('Unknown interval.');
-    $days = $summary || $dcRain || in_array($id, ['elsenburg', 'lcao', 'tnk'], true) ? 366 : HISTORY_DAYS;
-    list($from, $to) = reading_range($input, $days, isset(GHCN_ARCHIVES[$id]));
+    list($from, $to) = reading_range($input, isset(GHCN_ARCHIVES[$id]));
     $start = $from->getTimestamp();
     $end = $to->getTimestamp();
     $cadence = $station['series'][0]['cadence'];
     if ($dcRain) {
         $cadence = 'monthly';
         $station['series'] = [['start' => '2014-04-01', 'end' => '2018-06-01',
-            'cadence' => $cadence, 'license' => $station['license']]];
+            'cadence' => $cadence, 'license' => $station['license'], 'origin' => $station['series'][0]['origin']]];
         $station['source_timezone'] = null;
     }
     $ghcn = $id === 'tnk' || ($id === 'elsenburg' && $start < strtotime('1995-09-01'));
@@ -85,12 +86,18 @@ function observation_request($input, $summary) {
         ($cadence === 'daily' && in_array($interval, ['minute', 'hourly'], true)))) {
         throw new InvalidArgumentException('Interval is finer than the source records.');
     }
-    if ($summary && (($interval === 'minute' && $end - $start >= 86400) ||
-        ($interval === 'hourly' && $end - $start >= 60 * 86400))) {
-        throw new InvalidArgumentException('Use a coarser interval or fewer than 1441 buckets.');
+    // Cursors point to the first unread time. A tie count preserves duplicate raw timestamps.
+    $skip = 0;
+    if (isset($input['cursor'])) {
+        if (!preg_match('/^(-?[0-9]{1,10}):([0-9]{1,9})$/D', $input['cursor'], $parts) ||
+            $parts[1] < $start || $parts[1] > $end || ($summary && (int)$parts[2])) {
+            throw new InvalidArgumentException('Invalid continuation cursor.');
+        }
+        $start = (int)$parts[1];
+        $skip = (int)$parts[2];
     }
     $station['fields'] = array_intersect_key($station['fields'], array_flip($fields));
-    return compact('id', 'station', 'ghcn', 'start', 'end', 'interval', 'cadence');
+    return compact('id', 'station', 'ghcn', 'start', 'end', 'interval', 'cadence', 'skip');
 }
 
 function observation_rows($db, $q) {
@@ -113,7 +120,8 @@ function observation_rows($db, $q) {
         $columns = '`' . implode('`,`', array_keys($fields)) . '`';
         if ($lcao) $columns .= ", ($provisional) AS provisional, $checked AS checked_at";
         $order = in_array($q['id'], ['sb', 'elsenburg', 'lcao'], true) ? $stamp : "$stamp, ID";
-        $sql = "SELECT $local AS observed, $columns $filter ORDER BY $order LIMIT 11001";
+        $sql = "SELECT $local AS observed, $columns $filter ORDER BY $order";
+        if (isset($q['fetchRows'])) $sql .= ' LIMIT ' . (int)$q['fetchRows'];
     } else {
         $format = PERIODS[$q['interval']][1];
         $select = ["DATE_FORMAT($local, '$format') AS bucket", 'COUNT(*) AS samples',
@@ -177,76 +185,6 @@ function expected_samples($q, $row, $start, $end) {
     }
     // Local midnight is the origin, including for date-only records.
     return (int)(floor(($end + 7200) / $step) - floor(($start + 7199) / $step));
-}
-
-// Feed the same period and coverage calculations as the database-backed stations.
-function dc_rain_rows($q) {
-    $archive = json_decode(file_get_contents(__DIR__ . '/../public/api/dc-rainfall.json'), true, 8, JSON_THROW_ON_ERROR);
-    $buckets = [];
-    foreach ($archive as $month => $amount) {
-        $label = $month . '-01';
-        $time = strtotime($label);
-        if ($time < $q['start'] || $time > $q['end']) continue;
-        if ($q['interval'] === 'raw') {
-            yield ['time' => $label, 'values' => ['Rain_mm' => number_format($amount, 1, '.', '')]];
-            continue;
-        }
-        $date = date(PERIODS[$q['interval']][0], $time);
-        if (!isset($buckets[$date])) {
-            $buckets[$date] = ['bucket' => $date, 'samples' => 0, 'sum_Rain_mm' => 0,
-                'first_Rain_mm' => $label];
-        }
-        $bucket = &$buckets[$date];
-        $bucket['unique_times'] = $bucket['n_Rain_mm'] = ++$bucket['samples'];
-        $bucket['sum_Rain_mm'] += $amount;
-        $bucket['last_Rain_mm'] = $label;
-        unset($bucket);
-    }
-    yield from $buckets;
-}
-
-// Read the same normalized, date-ordered CSV that the download form delivers.
-function ghcn_rows($q) {
-    $file = GHCN_ARCHIVES[$q['id']];
-    $zip = new ZipArchive();
-    if ($zip->open(application_root() . '/resources/' . $file) !== true ||
-        !($stream = $zip->getStream(basename($file, '.zip') . '.csv'))) {
-        throw new ObservationError('Rainfall archive unavailable.', 503);
-    }
-    $from = date('Y-m-d', $q['start']);
-    $to = date('Y-m-d', $q['end']);
-    $buckets = [];
-    try {
-        fgets($stream);
-        while (($line = fgets($stream)) !== false) {
-            $label = substr($line, 0, 10);
-            if ($label < $from) continue;
-            if ($label > $to) break;
-            if (strtotime($label) < $q['start']) continue;
-            list(, $rain, $reported, $measurement, $quality, $source) = explode(',', rtrim($line));
-            if ($q['interval'] === 'raw') {
-                yield ['time' => $label, 'values' => ['Rain_mm' => $rain === '' ? null : $rain],
-                    'reported_mm' => $reported, 'm_flag' => $measurement, 'q_flag' => $quality, 's_flag' => $source];
-                continue;
-            }
-            $date = date(PERIODS[$q['interval']][0], strtotime($label));
-            if (!isset($buckets[$date])) {
-                $buckets[$date] = ['bucket' => $date, 'samples' => 0, 'n_Rain_mm' => 0, 'sum_Rain_mm' => 0];
-            }
-            $bucket = &$buckets[$date];
-            $bucket['unique_times'] = ++$bucket['samples'];
-            if ($rain !== '') {
-                if (!$bucket['n_Rain_mm']++) $bucket['first_Rain_mm'] = $label;
-                $bucket['sum_Rain_mm'] += $rain;
-                $bucket['last_Rain_mm'] = $label;
-            }
-            unset($bucket);
-        }
-    } finally {
-        fclose($stream);
-        $zip->close();
-    }
-    yield from $buckets;
 }
 
 function database_summary_rows($stmt) {
@@ -319,29 +257,10 @@ function observation_busy() {
     throw new ObservationError('Temporarily busy. Retry in ten seconds.', 503);
 }
 
-// Limit the number of files even with many distinct queries or clients.
-function check_read_rate() {
-    $bucket = substr(hash('sha256', $_SERVER['REMOTE_ADDR'] ?? ''), 0, 3);
-    $handle = fopen(runtime_file('cache', "reads-$bucket.count"), 'c+');
-    if (!$handle || !flock($handle, LOCK_EX | LOCK_NB)) observation_busy();
-    $minute = intdiv(time(), 60);
-    $previous = json_decode(stream_get_contents($handle), true);
-    $count = ($previous[0] ?? null) === $minute ? $previous[1] : 0;
-    if ($count >= 60) {
-        header('Retry-After: ' . (60 - time() % 60));
-        throw new ObservationError('Too many observation requests. Retry next minute.', 429);
-    }
-    rewind($handle);
-    ftruncate($handle, 0);
-    fwrite($handle, json_encode([$minute, $count + 1]));
-    fclose($handle);
-}
-
 function serve_observations($summary) {
     date_default_timezone_set('Africa/Johannesburg');
     try {
         $q = observation_request($_GET, $summary);
-        check_read_rate();
         echo observation_json($q);
     } catch (InvalidArgumentException $e) {
         api_error(400, $e->getMessage());
@@ -350,63 +269,89 @@ function serve_observations($summary) {
     }
 }
 
-// Callers validate the query and charge the shared rate limit before entering.
-function observation_json($q, $maxRows = 11000, $maxBytes = 4194304) {
+// Keep long, high-frequency scans in indexed calendar windows. Never split a bucket.
+function observation_page_rows($q, $pageBytes) {
+    $summary = $q['interval'] !== 'raw';
+    if ($q['ghcn'] || ($q['id'] === 'dc' && $q['cadence'] === 'monthly')) {
+        $rows = $q['ghcn'] ? ghcn_rows($q) : file_rows($q, dc_months($q));
+        yield from ($summary ? summary_periods($q, $rows) : $rows);
+        return;
+    }
+    $db = (new DatabaseConnector())->getConnection();
+    $db->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+    if (!$summary) {
+        // Even an empty time/value record takes more than 32 bytes. Fetch one extra for lookahead.
+        $q['fetchRows'] = intdiv($pageBytes, 32) + $q['skip'] + 2;
+        yield from raw_observations(observation_rows($db, $q));
+        return;
+    }
+    $end = $q['end'];
+    do {
+        $q['end'] = $end;
+        if ($q['id'] === 'sb') {
+            $window = ['minute' => 'first day of next month', 'hourly' => 'first day of next month'];
+            $next = strtotime(($window[$q['interval']] ?? 'first day of January next year') . ' midnight', $q['start']);
+            $q['end'] = min($end, $next - 1);
+        }
+        $stmt = observation_rows($db, $q);
+        yield from summary_periods($q, database_summary_rows($stmt));
+        $stmt->closeCursor();
+        $q['start'] = $q['end'] + 1;
+    } while ($q['start'] <= $end);
+}
+
+function observation_json($q, $pageBytes = 4194304) {
     // GHCN labels are calendar days. Historical civil offsets (including DST)
     // would shift midnight away from the API's fixed SAST date convention.
     $zone = date_default_timezone_get();
     if ($q['ghcn']) date_default_timezone_set('Etc/GMT-2');
     try {
-        return render_observations($q, $maxRows, $maxBytes);
+        return render_observations($q, $pageBytes);
     } finally {
         date_default_timezone_set($zone);
     }
 }
 
-function render_observations($q, $maxRows, $maxBytes) {
+function render_observations($q, $pageBytes) {
     $summary = $q['interval'] !== 'raw';
-    $key = hash('sha256', 'v1' . json_encode($q, JSON_THROW_ON_ERROR));
+    $key = hash('sha256', 'v2:' . $pageBytes . ':' . json_encode($q, JSON_THROW_ON_ERROR));
     $file = runtime_file('cache', 'summary-' . substr($key, 0, 2) . '.json');
     $ttl = $q['end'] > time() - 86400 ? 60 : 900;
     if ($summary && is_file($file) && time() - filemtime($file) < $ttl) {
         $cached = file_get_contents($file);
         if (substr($cached, 0, 64) === $key) {
             header('X-Weather-Cache: hit');
-            $body = substr($cached, 64);
-            if (strlen($body) > $maxBytes ||
-                ($maxRows < 1441 && count(json_decode($body, true, 32, JSON_THROW_ON_ERROR)['data']) > $maxRows)) {
-                throw new ObservationError('Use fewer fields, a shorter range or a coarser interval.', 413);
-            }
-            return $body;
+            return substr($cached, 64);
         }
     }
     $slot = try_slot('observations', 2);
     if (!$slot) observation_busy();
     try {
-        if ($q['ghcn']) {
-            $rows = ghcn_rows($q);
-        } elseif ($q['id'] === 'dc' && $q['cadence'] === 'monthly') {
-            $rows = dc_rain_rows($q);
-        } else {
-            $db = (new DatabaseConnector())->getConnection();
-            $db->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
-            $stmt = observation_rows($db, $q);
-            $rows = $summary ? database_summary_rows($stmt) : raw_observations($stmt);
-        }
-        if ($summary) $rows = summary_periods($q, $rows);
         $content = '';
-        $latest = null;
-        foreach ($rows as $i => $row) {
-            if ($summary) {
-                // Different fields can end at different times in a bucket.
-                $latest = max($latest, ...array_column($row['values'], 'last'));
-            } else {
-                $latest = $row['time'];
+        $latest = $cursor = $previous = null;
+        $ties = 0;
+        $skip = $q['skip'];
+        $started = microtime(true);
+        foreach (observation_page_rows($q, $pageBytes) as $row) {
+            $stamp = $summary ? $row['start'] : $row['time'];
+            if ($previous !== $stamp) {
+                $ties = 0;
+                $previous = $stamp;
             }
-            $content .= ($i ? ',' : '') . json_encode($row, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
-            if ($i >= $maxRows || strlen($content) > $maxBytes) {
-                throw new ObservationError('Use fewer fields, a shorter range or a coarser interval.', 413);
+            if ($skip && strtotime($stamp) === $q['start']) {
+                --$skip;
+                ++$ties;
+                continue;
             }
+            $encoded = json_encode($row, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+            if ($content !== '' && (strlen($content) + strlen($encoded) + 1 > $pageBytes ||
+                microtime(true) - $started > 5)) {
+                $cursor = strtotime($stamp) . ':' . $ties;
+                break;
+            }
+            ++$ties;
+            $content .= ($content === '' ? '' : ',') . $encoded;
+            $latest = $summary ? max($latest, ...array_column($row['values'], 'last')) : $stamp;
         }
     } catch (PDOException $e) {
         if (($e->errorInfo[1] ?? null) == 1969) {
@@ -415,16 +360,14 @@ function render_observations($q, $maxRows, $maxBytes) {
         }
         throw $e;
     }
-    $metadata = ['station' => $q['station'], 'timezone' => $q['ghcn'] ? '+02:00' : 'Africa/Johannesburg',
+    $metadata = ['station' => $q['station'], 'origin' => $q['station']['series'][0]['origin'],
+        'next_cursor' => $cursor, 'timezone' => $q['ghcn'] ? '+02:00' : 'Africa/Johannesburg',
         'start' => date('c', $q['start']), 'end' => date('c', $q['end']),
         'cadence' => $q['cadence'], 'interval' => $q['interval'], 'generated_at' => date('c'),
         'latest_in_range' => $latest,
         'age_seconds_at_generation' => $latest === null || $q['station']['source_timezone'] === null ? null : time() - strtotime($latest)];
     $body = substr(json_encode($metadata, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), 0, -1)
         . ',"data":[' . $content . ']}';
-    if (strlen($body) > $maxBytes) {
-        throw new ObservationError('Use fewer fields, a shorter range or a coarser interval.', 413);
-    }
     if ($summary && strlen($body) <= 262144) publish_cache($file, $key . $body);
     return $body;
 }

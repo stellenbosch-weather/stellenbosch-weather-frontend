@@ -124,15 +124,34 @@ only Sonbesie and the download log.
 Before rollout, verify SELECT access for each mapped table with the web
 reader and support for the MariaDB session settings. No write permissions
 on observation tables are needed. The station-aware routes share two query
-slots, a five-second statement limit, and 60 reads per minute per hashed
-client bucket. Clients behind a proxy may share a bucket. Check actual
-client addressing after deployment. Existing Sonbesie calls are unchanged.
+slots and a five-second SQL statement timeout. Sonbesie summaries scan calendar
+windows. Legacy Sonbesie arrays stream directly. Station history and summaries
+return a nullable `next_cursor`. Repeat the original request with `cursor` set
+to that value until it is null. Data pages target 4 MiB over HTTP and 48 KiB
+over MCP. No fixed field count, date span or per-client read quota applies.
+
+### Station metadata
+
+The download page, API, JSON-LD and MCP use `station_catalogue()`. A reviewed
+snapshot of the public columns of six WeatherStations rows lives in
+`app/station-registry.json`. Refresh from the project root with
+`ssh weather@www1.sun.ac.za 'cd weather-site && python -' < deploy/station-registry.py > /tmp/stations.json`.
+Review the diff before replacing the snapshot. Never export the full table.
+The snapshot keeps file-backed queries independent of database availability.
+Reviewed quality corrections, field mappings and external series live in
+`app/stations.php`. Series carry original citations and licences. Unknown
+source URLs and retrieval dates are null. For LCAO see each record’s checked_at.
+
+`app/file-observations.php` reads date-ordered CSV files and same-basename
+CSV members of ZIP files in resources. Configure trusted file and column names
+in code. Empty values are missing. File summaries and SQL summaries share
+the same calendar, duplicate and coverage checks.
 
 The summary cache has 256 slots of at most 256 KiB of JSON each under
 `var/cache`. Entries expire after 60 seconds for recent queries or 15 minutes
 for older ones. After data corrections allow that interval for cached results
 to expire, or bump the cache key version in `serve_observations` for immediate
-invalidation. The same directory holds rate counters and work locks.
+invalidation. The same directory holds work locks.
 
 ## Web API controls
 
@@ -146,10 +165,10 @@ Only serve `public/`. The HTML pages include referrer and basic content policies
 Additional browser headers use `public/.htaccess` with mod_headers and
 AllowOverride FileInfo. See the rollout checks below before deployment.
 
-Minute-resolution history accepts up to seven days. TNK, Elsenburg and LCAO histories and all summaries accept up to 366 days, with shorter limits for fine intervals. Downloads require an application/json POST
-of at most 4096 bytes with agreement and email, plus either an archive ID or
-a range of at most 93 days. Times are Unix seconds. Split longer exports into
-separate requests. Keep archive files as regular files under the configured
+Downloads require an application/json POST of at most 4096 bytes with
+agreement and email, plus either an archive ID or inclusive Unix bounds.
+Large exports use temporary disk space for both the CSV and ZIP.
+Keep archive files as regular files under the configured
 private directory. Keep var/log, var/cache and var/tmp as real directories
 under the private var root, which can itself be a symlink. Allow PHP to write
 only runtime data. Each export or render creates a temporary directory with

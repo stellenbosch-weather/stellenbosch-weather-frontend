@@ -53,7 +53,7 @@ SELECT DateTime, Rain, RainDay, RainHr FROM Weather_decingel ORDER BY DateTime, 
 ```
 
 Use `station=dc&fields=Rain_mm` alone on history or summary with inclusive
-Unix bounds up to 366 days apart. Month labels use the first day at local
+Unix bounds. Follow next_cursor until null. Month labels use the first day at local
 midnight. A yearly sum covers accepted months only. Original Rain, RainDay
 and RainHr fields keep their existing behaviour.
 

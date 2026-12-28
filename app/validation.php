@@ -1,19 +1,7 @@
 <?php
-const HISTORY_DAYS = 7;
-const EXPORT_DAYS = 93;
-const GHCN_ARCHIVES = [
-    'tnk' => 'SF000216550.zip',
-    'elsenburg' => 'SF000215910.zip',
-];
-const ARCHIVES = GHCN_ARCHIVES + [
-    'dc' => 'Weather_decingel.zip',
-    'mr' => 'Weather_mmroof.zip',
-    'ee' => 'WeatherEE.zip',
-    'mm' => 'WeatherMM.zip',
-    'sb20102020' => 'SB_TMin_2010-2020.zip'
-];
+require_once __DIR__ . '/archives.php';
 
-function reading_range($input, $days, $historical = false) {
+function reading_range($input, $historical = false) {
     $times = [];
     foreach (['start', 'end'] as $key) {
         $value = $input[$key] ?? null;
@@ -26,9 +14,6 @@ function reading_range($input, $days, $historical = false) {
     list($start, $end) = $times;
     if ($start > $end) {
         throw new InvalidArgumentException('Start date must be on or before end date.');
-    }
-    if ($end - $start > $days * 86400) {
-        throw new InvalidArgumentException("Choose an ordered range of at most $days days.");
     }
     return [(new DateTime())->setTimestamp($start), (new DateTime())->setTimestamp($end)];
 }
@@ -47,7 +32,7 @@ function download_request($body) {
             throw new InvalidArgumentException('Select one archive.');
         }
     } else {
-        reading_range($request, EXPORT_DAYS);
+        reading_range($request);
         if (count($request) !== 4) {
             throw new InvalidArgumentException('Unexpected download parameters.');
         }

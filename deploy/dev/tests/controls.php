@@ -22,7 +22,7 @@ foreach (ARCHIVES as $id => $name) {
 }
 foreach ([
     [], ['file' => []], ['file' => 'unknown'], ['start' => true, 'end' => 10],
-    ['start' => 0, 'end' => 94 * 86400], ['start' => 2, 'end' => 1],
+    ['start' => 2, 'end' => 1],
     ['file' => 'dc', 'start' => 1, 'end' => 2], ['email' => [], 'file' => 'mr'],
     ['agree' => 'no', 'file' => 'ee']
 ] as $invalid) {
@@ -31,8 +31,9 @@ foreach ([
     });
 }
 expect_invalid(function () { runtime_path('other'); });
-$range = reading_range(['start' => '0', 'end' => 7 * 86400], HISTORY_DAYS);
+$range = reading_range(['start' => '0', 'end' => 800 * 86400]);
 check_result($range[0]->getTimestamp() === 0);
+check_result(download_request(json_encode($common + ['start' => 0, 'end' => 800 * 86400]))['end'] === 800 * 86400);
 $stream = fopen('php://memory', 'w+');
 write_csv_row($stream, [-2.75, '-4.0', ' =text', '@name', null]);
 rewind($stream);

@@ -5,11 +5,6 @@ require_once __DIR__ . '/../../app/rainfall.php';
 require_method(['GET', 'HEAD']);
 header('Content-Type: application/json');
 date_default_timezone_set('Africa/Johannesburg');
-try {
-    check_read_rate();
-} catch (ObservationError $error) {
-    api_error($error->getCode(), $error->getMessage());
-}
 $file = runtime_file('cache', 'rainfall-sonbesie.json');
 if (is_file($file) && time() - filemtime($file) < 300) {
     readfile($file);

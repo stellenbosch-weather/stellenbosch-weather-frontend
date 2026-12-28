@@ -12,6 +12,7 @@ function mcp_object($properties, $required = null) {
 
 // Tool schemas must stand alone, including nested station and statistic definitions.
 function mcp_schema($node, $schemas) {
+    if (is_object($node)) return (object)mcp_schema((array)$node, $schemas);
     if (!is_array($node)) return $node;
     if (isset($node['$ref'])) return mcp_schema($schemas[basename($node['$ref'])], $schemas);
     foreach ($node as $key => $value) $node[$key] = mcp_schema($value, $schemas);
@@ -27,7 +28,8 @@ function weather_tools() {
     $source = ['source' => $text];
     $date = $text + ['pattern' => MCP_DATES, 'description' => 'Inclusive YYYY-MM-DD in South Africa or ISO timestamp with seconds and offset.'];
     $query = ['station_id' => $id, 'start' => $date, 'end' => $date,
-        'fields' => ['type' => 'array', 'items' => $text, 'minItems' => 1, 'maxItems' => 6,
+        'cursor' => $text + ['description' => 'Repeat the same query with next_cursor until null.'],
+        'fields' => ['type' => 'array', 'items' => $text, 'minItems' => 1,
             'uniqueItems' => true, 'description' => 'Exact names from list_measurements.']];
     $required = ['station_id', 'start', 'end', 'fields'];
     $tools = [];
@@ -41,8 +43,8 @@ function weather_tools() {
     };
     $brief = array_intersect_key($station['properties'], array_flip(['id', 'name', 'location', 'series', 'quality']));
     $add('list_stations', 'Find stations by calendar year and measurement name or description. Coverage can have gaps. Never combine stations silently.',
-        mcp_object(['year' => ['type' => 'integer', 'minimum' => 1878, 'maximum' => 2100],
-            'measurement' => $text + ['minLength' => 1, 'maxLength' => 80]], []),
+        mcp_object(['year' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 9999],
+            'measurement' => $text + ['minLength' => 1]], []),
         mcp_object(['stations' => ['type' => 'array', 'items' => mcp_object($brief)]]));
     $select = mcp_object(['station_id' => $id]);
     $add('get_station_information', 'Get station location, instrument, date ranges, quality, licence and access links. Bulk exports require the download form.',
@@ -55,10 +57,10 @@ function weather_tools() {
             'age_seconds' => ['type' => 'integer'], 'stale' => ['type' => 'boolean'],
             'reading' => ['type' => 'object', 'additionalProperties' => ['type' => ['string', 'number', 'null']]],
             'daily_units' => ['type' => 'object', 'additionalProperties' => $text]]));
-    $add('get_weather_history', 'Read up to 240 records in SAST. Use short windows (e.g. one hour for minute stations). Max 7 days, or 366 for TNK, Elsenburg, LCAO or DC Rain_mm alone. Use summaries for larger results.',
+    $add('get_weather_history', 'Read observations in SAST. Cite origin and follow next_cursor until null. Use summaries for aggregates.',
         mcp_object($query, $required), $schemas['RawSeries']);
     $query['interval'] = $schemas['SummarySeries']['properties']['interval'];
-    $add('get_weather_summary', 'Up to 120 calendar periods within 366 days. Report valid counts and coverage. Null is unknown, never zero. Sum sb Rain_1_Tot, rm Rain_mm or Tips, and Rain_mm for tnk, pre-1995 elsenburg, lcao or dc. Request dc Rain_mm alone. LCAO and reconstructed DC totals use month starts and monthly or yearly intervals. Split Elsenburg at 1995-09-01 and 2012-05-01.',
+    $add('get_weather_summary', 'Summarise any date range. Cite origin and follow next_cursor until null. Report valid counts and coverage. Null is unknown, never zero. Sum sb Rain_1_Tot, rm Rain_mm or Tips, and Rain_mm for tnk, pre-1995 elsenburg, lcao or dc. Request dc Rain_mm alone. LCAO and reconstructed DC totals use month starts and monthly or yearly intervals. Split Elsenburg at 1995-09-01 and 2012-05-01.',
         mcp_object($query, $required), $schemas['SummarySeries']);
     return $tools;
 }
@@ -96,8 +98,8 @@ function mcp_validate_arguments($args, $schema) {
             throw new InvalidArgumentException("Invalid $key string.");
         }
         if ($rule['type'] === 'array') {
-            if (!is_array($value) || !$value || count($value) > $rule['maxItems']) {
-                throw new InvalidArgumentException('Select one to six fields.');
+            if (!is_array($value) || !$value) {
+                throw new InvalidArgumentException('Select at least one field.');
             }
             foreach ($value as $field) {
                 if (!is_string($field) || strpos($field, ',') !== false) throw new InvalidArgumentException('Use individual field names.');
@@ -132,7 +134,7 @@ function mcp_weather_result($name, $args) {
         return ['stations' => $matches, 'source' => WEATHER_URL . '/api/stations/'];
     }
     if ($name === 'get_station_information') {
-        return ['station' => $station, 'downloads' => WEATHER_URL . '/download/', 'source' => $source];
+        return ['station' => $station, 'downloads' => $station['source_url'] ?? (isset($station['archive']) ? WEATHER_URL . '/download/#archives' : $source), 'source' => $source];
     }
     if ($name === 'list_measurements') {
         return ['station_id' => $station['id'], 'quality' => $station['quality'], 'fields' => $station['fields'],
@@ -156,8 +158,9 @@ function mcp_weather_result($name, $args) {
     $input = ['station' => $station['id'], 'fields' => implode(',', $args['fields']),
         'start' => mcp_bound($args['start'], false), 'end' => mcp_bound($args['end'], true)];
     if ($summary && isset($args['interval'])) $input['interval'] = $args['interval'];
+    if (isset($args['cursor'])) $input['cursor'] = $args['cursor'];
     $query = observation_request($input, $summary);
-    $json = observation_json($query, $summary ? 120 : 240, 49152);
+    $json = observation_json($query, 49152);
     $result = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
     $result['source'] = WEATHER_URL . ($summary ? '/api/summary/?' : '/api/history/?') . http_build_query($input);
     return $result;

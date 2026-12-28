@@ -1,0 +1,44 @@
+{
+  "dc": {
+    "accuracy": "Acceptable",
+    "code": "D-C",
+    "instrument": "Orion Weather Science WS3036",
+    "location": "Private location on the Northeastern bank of the Eerste river. 2 storeys above ground.",
+    "name": "Noordwal-Oos"
+  },
+  "ee": {
+    "accuracy": "Good",
+    "code": "E&E",
+    "instrument": "Wireless Davis Vantage Pro",
+    "location": "Roof of high voltage lab, Electronic Engineering. 6 storeys above ground.",
+    "name": "Elektries en Elektronies"
+  },
+  "mm": {
+    "accuracy": "Good",
+    "code": "M&M",
+    "instrument": "Wired Davis Vantage Pro",
+    "location": "On top of a tower at the renewable energy roof lab, Mechanical Engineering. About 5 storeys above ground.",
+    "name": "Meganies en Megatronies"
+  },
+  "mr": {
+    "accuracy": "Good",
+    "code": "M-R",
+    "instrument": "Wireless Davis Vantage Pro",
+    "location": "On the renewable energy roof lab, Mechanical Engineering. About 3 storeys above ground.",
+    "name": "M&M solar lab roof"
+  },
+  "rm": {
+    "accuracy": "Acceptable",
+    "code": "R-M",
+    "instrument": "Custom built",
+    "location": "Satellite ground station. 6th floor of Electronic Engineering building.",
+    "name": "Re\u00ebnmeter"
+  },
+  "sb": {
+    "accuracy": "Very Good",
+    "code": "S-B",
+    "instrument": "Campbell Scientific CR1000",
+    "location": "Roof of Civil Engineering building. 5 storeys above ground.",
+    "name": "Sonbesie"
+  }
+}
