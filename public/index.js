@@ -364,7 +364,7 @@ function updateCurrent(data) {
             : '<span class="text-muted">unavailable</span>';
 
         cardCurrentBody.innerHTML = [
-            `<div class="fw-bold">${momentObject.format("dddd, D MMMM YYYY, H:mm")}</div>`,
+            `<div class="fw-bold">${momentObject.format("dddd, D MMMM YYYY, H:mm")}&nbsp;<small class="fw-normal text-body-secondary">SAST</small></div>`,
             `<div><span class="fw-bold">Wind:</span> ${windString}</div>`,
             `<div><span class="fw-bold">Rain today:</span> ${rainString}</div>`,
             `<div><span class="fw-bold">Humidity:</span> ${measurement(data["RH"])}%</div>`,
