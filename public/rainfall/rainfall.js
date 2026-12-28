@@ -14,7 +14,8 @@ function stationRows(year, id, data, current) {
         const date = key(year, i);
         const row = data[date];
         const value = id === 'sb' && date < firstSonbesieMonth ? null : row?.value ?? null;
-        if (value == null || date >= current) return {value, complete:false};
+        if (date === current) return {value, complete:false, current:true};
+        if (value == null || date > current) return {value, complete:false};
         if (id === 'lcao') return {value, complete:!row.provisional};
         if (id === 'sb' || id === 'dc' || id === 'tnk' || (id === 'elsenburg' && date < '1995-09')) return {value, complete:row.complete === true};
         const days = new Date(Date.UTC(year, i+1, 0)).getUTCDate();
@@ -23,11 +24,13 @@ function stationRows(year, id, data, current) {
     });
 }
 
-// Select a single complete station for the table. Chart series stay independent.
+// Only the current month may use an incomplete station reading. Chart series stay independent.
 function displayMonth(rows) {
     for (const id of ['sb','lcao','tnk','elsenburg','mm','ee','mr','rm','dc']) {
         const row = rows[id];
-        if (!row?.complete || row.value == null) continue;
+        if (row?.value == null) continue;
+        if (row.current) return {value:row.value, source:stations[id], partial:true};
+        if (!row.complete) continue;
         return {value:row.value, source:stations[id]};
     }
     return {value:null};
@@ -166,14 +169,14 @@ async function rainfall() {
             Object.fromEntries(series.map(s => [s.id, s.rows[i]]))));
         const known = months.filter(m=>m.value!=null);
         const sum = total(known.map(m=>m.value));
-        const partial = known.length!==12;
+        const partial = known.length!==12 || known.some(m=>m.partial);
         const row = body.insertRow();
         row.className = partial ? 'year' : 'year complete';
         const cells = months.map((m,i)=>{
             const cell = '<td data-month="'+names[i]+'"';
             if(m.value==null) return cell+'>—</td>';
             const level = Math.min(5, Math.floor(m.value/30));
-            return cell+' class="level'+level+'" title="'+m.source+'">'+fmt(m.value)+'</td>';
+            return cell+' class="level'+level+'" title="'+m.source+'">'+fmt(m.value)+(m.partial?'*':'')+'</td>';
         });
         row.innerHTML='<th scope="row"><button aria-expanded="false" aria-label="'+year+'">'+year+'</button></th>'+
             cells.join('')+'<td>'+fmt(sum)+(partial && sum!=null?'*':'')+'</td>';
